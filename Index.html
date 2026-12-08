@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0d1b2a">
+<title>Suomi Rally: Contact – Championship Edition</title>
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; margin: 0; padding: 0; }
+  body, html { width: 100%; height: 100%; overflow: hidden; background: #0a0f18; font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #fff; }
+  #gameCanvas { display: block; width: 100%; height: 100%; }
+
+  /* HUD */
+  #hud { position: absolute; top: 0; left: 0; width: 100%; padding: 12px 16px; display: none; justify-content: space-between; align-items: flex-start; pointer-events: none; z-index: 10; }
+  .hud-group { display: flex; gap: 10px; }
+  .hud-box { background: rgba(10, 20, 35, 0.82); border-left: 4px solid #0066cc; padding: 6px 12px; border-radius: 4px; backdrop-filter: blur(6px); }
+  .hud-label { font-size: 10px; text-transform: uppercase; color: #8ab4f8; letter-spacing: 1px; }
+  .hud-val { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  
+  /* Pacenote & Jump Distance */
+  #pacenoteBox { position: absolute; top: 68px; left: 50%; transform: translateX(-50%); background: rgba(255, 204, 0, 0.95); color: #111; font-weight: 900; padding: 6px 18px; border-radius: 6px; font-size: 16px; display: none; box-shadow: 0 4px 15px rgba(0,0,0,0.5); text-transform: uppercase; letter-spacing: 0.5px; border: 2px solid #111; z-index: 15; }
+  #jumpBanner { position: absolute; top: 115px; left: 50%; transform: translateX(-50%); background: rgba(0, 82, 180, 0.92); color: #fff; font-weight: 900; padding: 8px 22px; border-radius: 20px; font-size: 18px; display: none; box-shadow: 0 4px 15px rgba(0,0,0,0.5); border: 2px solid #fff; z-index: 15; }
+
+  /* Controls */
+  #controls { position: absolute; bottom: 0; left: 0; width: 100%; height: 155px; display: none; justify-content: space-between; align-items: flex-end; padding: 16px; pointer-events: none; z-index: 20; }
+  .ctrl-group { display: flex; gap: 12px; pointer-events: auto; }
+  .btn-ctrl { width: 76px; height: 76px; border-radius: 50%; background: rgba(255, 255, 255, 0.14); border: 2px solid rgba(255, 255, 255, 0.35); color: #fff; font-size: 24px; font-weight: bold; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(4px); touch-action: manipulation; }
+  .btn-ctrl:active, .btn-ctrl.active { background: rgba(0, 102, 204, 0.75); border-color: #fff; transform: scale(0.95); }
+  .btn-gas { background: rgba(40, 180, 99, 0.25); border-color: rgba(40, 180, 99, 0.7); height: 92px; border-radius: 16px; font-size: 16px; }
+  .btn-gas:active, .btn-gas.active { background: rgba(40, 180, 99, 0.8); }
+  .btn-brake { background: rgba(231, 76, 60, 0.25); border-color: rgba(231, 76, 60, 0.7); height: 74px; border-radius: 16px; font-size: 15px; }
+  .btn-brake:active, .btn-brake.active { background: rgba(231, 76, 60, 0.8); }
+
+  /* Menu Overlay */
+  #menu { position: absolute; inset: 0; background: radial-gradient(circle at top, #1b365d 0%, #09121e 100%); display: flex; flex-direction: column; align-items: center; justify-content: flex-start; z-index: 30; padding: 18px; overflow-y: auto; }
+  .title { font-size: 30px; font-weight: 900; letter-spacing: 1px; margin-top: 6px; text-transform: uppercase; }
+  .title span { color: #4da6ff; }
+  .subtitle { font-size: 12px; color: #9fb8d8; margin-bottom: 14px; }
+  .menu-card { background: rgba(255,255,255,0.06); padding: 14px; border-radius: 12px; width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 10px; border: 1px solid rgba(255,255,255,0.12); margin-bottom: 12px; }
+  .sec-title { font-size: 11px; text-transform: uppercase; color: #8ab4f8; font-weight: 800; letter-spacing: 0.8px; text-align: left; }
+  
+  /* Selectors */
+  .grid-select { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .sel-item { background: rgba(0,0,0,0.35); border: 2px solid rgba(255,255,255,0.15); border-radius: 8px; padding: 9px; text-align: left; cursor: pointer; transition: 0.15s; position: relative; }
+  .sel-item.selected { border-color: #4da6ff; background: rgba(0, 102, 204, 0.25); }
+  .sel-item.locked { opacity: 0.5; cursor: not-allowed; }
+  .sel-name { font-size: 13px; font-weight: 800; color: #fff; }
+  .sel-meta { font-size: 11px; color: #b0c4de; margin-top: 2px; }
+  .stat-bar { height: 4px; background: rgba(255,255,255,0.15); border-radius: 2px; margin-top: 4px; overflow: hidden; }
+  .stat-fill { height: 100%; background: #4da6ff; }
+
+  .menu-btn { background: #0052B4; color: #fff; border: none; padding: 13px; border-radius: 8px; font-size: 15px; font-weight: 700; cursor: pointer; transition: 0.2s; width: 100%; }
+  .menu-btn:hover { background: #0066dd; }
+  .menu-btn.champ { background: linear-gradient(90deg, #b8860b, #daa520); color: #111; font-weight: 900; }
+  .menu-btn.secondary { background: rgba(255,255,255,0.12); }
+  .mp-row { display: flex; gap: 8px; }
+  input[type="text"] { flex: 1; padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.3); background: rgba(0,0,0,0.35); color: #fff; font-size: 15px; text-align: center; text-transform: uppercase; font-weight: bold; }
+  #mpStatus { font-size: 12px; color: #ffd700; min-height: 16px; }
+  
+  /* Modals */
+  #finishModal { position: absolute; inset: 0; background: rgba(5,10,20,0.92); display: none; flex-direction: column; align-items: center; justify-content: center; z-index: 40; padding: 24px; text-align: center; }
+  .unlock-banner { background: linear-gradient(90deg, #b8860b, #ffd700); color: #111; padding: 12px 18px; border-radius: 10px; font-weight: 900; margin: 14px 0; font-size: 15px; }
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+</head>
+<body>
+
+<div id="menu">
+  <div class="title">SUOMI <span>RALLY</span></div>
+  <div class="subtitle">Simcade Rally & Contact Multiplayer • v2.0</div>
+
+  <!-- 1. RALLI / ERIKOISKOE -->
+  <div class="menu-card">
+    <div class="sec-title">1. Valitse Ralli & Erikoiskoe</div>
+    <div class="grid-select" id="stageList"></div>
+  </div>
+
+  <!-- 2. AUTOTALLI -->
+  <div class="menu-card">
+    <div class="sec-title">2. Valitse Auto (Avaa klassikot voittamalla ralleja!)</div>
+    <div class="grid-select" id="carList"></div>
+  </div>
+
+  <!-- 3. PELIMUOTO -->
+  <div class="menu-card">
+    <div class="sec-title">3. Pelimuoto</div>
+    <button class="menu-btn champ" onclick="startGame('championship')">🏆 KOKONAINEN RALLISARJA (4 Rallia • Avaa autoja)</button>
+    <div style="display:flex; gap:8px;">
+      <button class="menu-btn" onclick="startGame('ai')">🏁 Yksittäinen EK vs. AI</button>
+      <button class="menu-btn secondary" onclick="startGame('time')">⏱️ Aika-ajo</button>
+    </div>
+    
+    <hr style="border-color: rgba(255,255,255,0.1); margin: 4px 0;">
+    <div class="sec-title">Reaaliaikainen Kaksinpeli (2 Puhelinta)</div>
+    <div class="mp-row">
+      <button class="menu-btn secondary" style="flex:1.2" onclick="hostMultiplayer()">📡 Luo Huone</button>
+      <input type="text" id="joinCode" placeholder="KOODI" maxlength="4">
+      <button class="menu-btn" style="flex:0.8" onclick="joinMultiplayer()">Liity</button>
+    </div>
+    <div id="mpStatus"></div>
+  </div>
+</div>
+
+<div id="hud">
+  <div class="hud-group">
+    <div class="hud-box">
+      <div class="hud-label" id="hudStageLabel">EK 1</div>
+      <div class="hud-val" id="hudTime">00:00.0</div>
+    </div>
+    <div class="hud-box" id="posBox">
+      <div class="hud-label">SIJA</div>
+      <div class="hud-val" id="hudPos">1/2</div>
+    </div>
+  </div>
+  <div class="hud-group">
+    <div class="hud-box">
+      <div class="hud-label">NOPEUS</div>
+      <div class="hud-val"><span id="hudSpeed">0</span> <small style="font-size:11px">km/h</small></div>
+    </div>
+  </div>
+</div>
+
+<div id="pacenoteBox">6 OIKEA YLI NYPYN!</div>
+<div id="jumpBanner">✈️ HYPPY: 34 m!</div>
+
+<div id="controls">
+  <div class="ctrl-group">
+    <div class="btn-ctrl" id="btnLeft">◀</div>
+    <div class="btn-ctrl" id="btnRight">▶</div>
+  </div>
+  <div class="ctrl-group">
+    <div class="btn-ctrl btn-brake" id="btnBrake">JARRU</div>
+    <div class="btn-ctrl btn-gas" id="btnGas">KAASU</div>
+  </div>
+</div>
+
+<div id="finishModal">
+  <h1 id="finishTitle" style="font-size: 30px; margin-bottom: 8px;">MAALI!</h1>
+  <p id="finishStats" style="font-size: 16px; color: #b0c4de; margin-bottom: 12px;"></p>
+  <div id="unlockContainer"></div>
+  <button class="menu-btn" id="nextBtn" style="max-width: 300px;" onclick="handleNextStep()">JATKA</button>
+</div>
+
+<canvas id="gameCanvas"></canvas>
+
+<script>
+// ==========================================
+// 1. TIETOKANTA: AUTOT JA RALLIT
+// ==========================================
+const CARS_DB = [
+  {
+    id: 'subaru', name: 'Impreza WRC 98', brand: 'Subaru', drive: '4WD',
+    topSpeed: 46, accel: 25, grip: 4.5, steerSpeed: 1.55, mass: 1230,
+    color: 0x003399, accent: 0xffcc00, bodyType: 'sedan', unlockedByDefault: true
+  },
+  {
+    id: 'ford', name: 'Escort RS Cosworth', brand: 'Ford', drive: '4WD',
+    topSpeed: 45, accel: 26, grip: 4.3, steerSpeed: 1.65, mass: 1275,
+    color: 0xffffff, accent: 0x0052B4, bodyType: 'hatch_wing', unlockedByDefault: true
+  },
+  {
+    id: 'mini', name: 'Mini Cooper S 1275', brand: 'Austin', drive: 'FWD',
+    topSpeed: 38, accel: 21, grip: 4.8, steerSpeed: 1.85, mass: 680,
+    color: 0xc8102e, accent: 0xffffff, bodyType: 'mini', unlockedByDefault: false, unlockStage: 0
+  },
+  {
+    id: 'saab', name: 'Saab 96 V4 Rally', brand: 'Saab', drive: 'FWD',
+    topSpeed: 40, accel: 22, grip: 4.4, steerSpeed: 1.60, mass: 950,
+    color: 0xd94e1f, accent: 0x111111, bodyType: 'saab', unlockedByDefault: false, unlockStage: 1
+  },
+  {
+    id: 'lancia', name: 'Lancia Delta HF Integrale', brand: 'Lancia', drive: '4WD',
+    topSpeed: 48, accel: 28, grip: 4.9, steerSpeed: 1.70, mass: 1120,
+    color: 0xf4f4f4, accent: 0xd92626, bodyType: 'hatch', unlockedByDefault: false, unlockStage: 2
+  },
+  {
+    id: 'peugeot', name: 'Peugeot 205 T16 Evo 2', brand: 'Peugeot', drive: '4WD (B-ryhmä)',
+    topSpeed: 52, accel: 33, grip: 4.4, steerSpeed: 1.80, mass: 910,
+    color: 0xeaeaea, accent: 0x0044aa, bodyType: 'groupb', unlockedByDefault: false, unlockStage: 3
+  },
+  {
+    id: 'porsche', name: 'Porsche 911 Carrera RS', brand: 'Porsche', drive: 'RWD',
+    topSpeed: 50, accel: 29, grip: 3.8, steerSpeed: 1.75, mass: 1080,
+    color: 0xffcc00, accent: 0x111111, bodyType: 'porsche', unlockedByDefault: false, unlockStage: 3
+  }
+];
+
+const STAGES_DB = [
+  {
+    id: 'finland', name: 'Suomi: Ouninpohja', surface: 'Sora • Nopeat hypyt',
+    skyColor: 0x87CEEB, fogColor: 0x87CEEB, groundColor: 0x2d5a27, roadColor: 0xb5895a,
+    gripMult: 1.0, length: 2200, treeType: 'finland',
+    curveFn: (z) => Math.sin(z * 0.007) * 22 + Math.sin(z * 0.019) * 9,
+    heightFn: (z) => z < 50 ? 0 : Math.sin(z * 0.022) * 3.8 + Math.cos(z * 0.055) * 1.6
+  },
+  {
+    id: 'montecarlo', name: 'Monte Carlo: Col de Turini', surface: 'Asfaltti & Jää • Vuoristo',
+    skyColor: 0x5c768d, fogColor: 0x708090, groundColor: 0x5a5e63, roadColor: 0x2c3035,
+    gripMult: 1.15, length: 2200, treeType: 'alpine',
+    curveFn: (z) => Math.sin(z * 0.014) * 32 + Math.cos(z * 0.028) * 14,
+    heightFn: (z) => z < 50 ? 0 : (z * 0.018) + Math.sin(z * 0.02) * 2.5
+  },
+  {
+    id: 'sweden', name: 'Ruotsi: Vargåsen', surface: 'Lumi & Jää • Lumipenkat',
+    skyColor: 0xcbd8e6, fogColor: 0xdce6f0, groundColor: 0xf0f4f8, roadColor: 0xd8e2ec,
+    gripMult: 0.78, length: 2200, treeType: 'snow',
+    curveFn: (z) => Math.sin(z * 0.009) * 24 + Math.sin(z * 0.024) * 10,
+    heightFn: (z) => z < 50 ? 0 : Math.sin(z * 0.028) * 2.6 + Math.cos(z * 0.05) * 1.1
+  },
+  {
+    id: 'safari', name: 'Kenia: Safari Rally', surface: 'Punainen hiekka • Savanni',
+    skyColor: 0xf4a261, fogColor: 0xe9c46a, groundColor: 0x9c7a3c, roadColor: 0xa44a2a,
+    gripMult: 0.92, length: 2400, treeType: 'savanna',
+    curveFn: (z) => Math.sin(z * 0.006) * 26 + Math.cos(z * 0.015) * 12,
+    heightFn: (z) => z < 50 ? 0 : Math.sin(z * 0.015) * 3.0 + Math.sin(z * 0.045) * 1.4
+  }
+];
+
+// Tallennetut avatut autot (localStorage)
+let unlockedCars = JSON.parse(localStorage.getItem('sr_unlocked_cars') || '["subaru","ford"]');
+let selectedCarId = 'subaru';
+let selectedStageIdx = 0;
+
+// ==========================================
+// 2. VALIKON RAKENNUS & KARTANLUKIJAN PUHE
+// ==========================================
+function renderMenu() {
+  const stageList = document.getElementById('stageList');
+  stageList.innerHTML = '';
+  STAGES_DB.forEach((st, idx) => {
+    const div = document.createElement('div');
+    div.className = 'sel-item' + (idx === selectedStageIdx ? ' selected' : '');
+    div.innerHTML = `<div class="sel-name">${st.name}</div><div class="sel-meta">${st.surface}</div>`;
+    div.onclick = () => { selectedStageIdx = idx; renderMenu(); };
+    stageList.appendChild(div);
+  });
+
+  const carList = document.getElementById('carList');
+  carList.innerHTML = '';
+  CARS_DB.forEach(car => {
+    const isUnlocked = unlockedCars.includes(car.id);
+    const div = document.createElement('div');
+    div.className = 'sel-item' + (car.id === selectedCarId ? ' selected' : '') + (!isUnlocked ? ' locked' : '');
+    const speedPct = Math.round((car.topSpeed / 52) * 100);
+    div.innerHTML = `
+      <div class="sel-name">${isUnlocked ? '' : '🔒 '}${car.name}</div>
+      <div class="sel-meta">${car.drive} • ${isUnlocked ? 'Valmis ajoon' : 'Avaa Rallista ' + (car.unlockStage + 1)}</div>
+      <div class="stat-bar"><div class="stat-fill" style="width:${speedPct}%"></div></div>
+    `;
+    if (isUnlocked) {
+      div.onclick = () => { selectedCarId = car.id; renderMenu(); };
+    }
+    carList.appendChild(div);
+  });
+}
+renderMenu();
+
+// Kartanlukijan puhesyntetisaattori (Web Speech API)
+let lastSpokenNote = '';
+let lastSpokenTime = 0;
+function speakPacenote(text) {
+  const box = document.getElementById('pacenoteBox');
+  box.innerText = text;
+  box.style.display = 'block';
+  clearTimeout(window.noteTimer);
+  window.noteTimer = setTimeout(() => { box.style.display = 'none'; }, 2200);
+
+  const now = performance.now();
+  if (text === lastSpokenNote && now - lastSpokenTime < 3500) return;
+  lastSpokenNote = text;
+  lastSpokenTime = now;
+
+  if ('speechSynthesis' in window) {
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = 'fi-FI';
+    utter.rate = 1.25;
+    utter.pitch = 1.05;
+    window.speechSynthesis.speak(utter);
+  }
+}
+
+// ==========================================
+// 3. YKSITYISKOHTAISET 3D-AUTOMALLIT
+// ==========================================
+function buildDetailedCarMesh(carSpec) {
+  const group = new THREE.Group();
+  const paintMat = new THREE.MeshStandardMaterial({ color: carSpec.color, roughness: 0.35, metalness: 0.3 });
+  const accentMat = new THREE.MeshStandardMaterial({ color: carSpec.accent, roughness: 0.4 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x151e29, roughness: 0.1, metalness: 0.8 });
+  const darkMat = new THREE.MeshLambertMaterial({ color: 0x1a1a1a });
+  const lightMat = new THREE.MeshBasicMaterial({ color: 0xffffee });
+  const tailMat = new THREE.MeshBasicMaterial({ color: 0xff1111 });
+
+  // Alusta / Pohjalevy
+  const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.35, 3.9), darkMat);
+  chassis.position.y = 0.42;
+  group.add(chassis);
+
+  if (carSpec.bodyType === 'mini') {
+    // Austin Mini Cooper S: Kompakti, pyöreähkö kori + valkoinen katto + lisävalot
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.58, 3.1), paintMat);
+    body.position.y = 0.72;
+    group.add(body);
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.48, 1.85), glassMat);
+    cabin.position.set(0, 1.22, -0.15);
+    group.add(cabin);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.08, 1.9), accentMat);
+    roof.position.set(0, 1.48, -0.15);
+    group.add(roof);
+  } else if (carSpec.bodyType === 'saab') {
+    // Saab 96 V4: Viisto pisaramainen perä ja pyöreä keula
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.6, 3.8), paintMat);
+    body.position.y = 0.72;
+    group.add(body);
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.52, 1.7), glassMat);
+    cabin.position.set(0, 1.22, 0.1);
+    group.add(cabin);
+    const fastback = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.44, 1.2), paintMat);
+    fastback.position.set(0, 1.05, -1.1);
+    fastback.rotation.x = 0.38;
+    group.add(fastback);
+  } else if (carSpec.bodyType === 'porsche') {
+    // Porsche 911: Matala keula, viisto katto ja "Ducktail"-takaspoileri
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.52, 4.0), paintMat);
+    body.position.y = 0.65;
+    group.add(body);
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.46, 0.45, 1.8), glassMat);
+    cabin.position.set(0, 1.08, -0.1);
+    group.add(cabin);
+    const ducktail = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.25, 0.4), accentMat);
+    ducktail.position.set(0, 1.02, -1.85);
+    ducktail.rotation.x = -0.3;
+    group.add(ducktail);
+  } else if (carSpec.bodyType === 'groupb' || carSpec.bodyType === 'hatch' || carSpec.bodyType === 'hatch_wing') {
+    // Lancia Delta / Peugeot 205 T16 / Ford Escort Cosworth
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.62, 3.85), paintMat);
+    body.position.y = 0.72;
+    group.add(body);
+    // Levennetyt lokasuojat (B-ryhmä / Integrale)
+    const fenderF = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.42, 1.1), paintMat);
+    fenderF.position.set(0, 0.62, 1.2);
+    group.add(fenderF);
+    const fenderR = new THREE.Mesh(new THREE.BoxGeometry(2.06, 0.45, 1.2), paintMat);
+    fenderR.position.set(0, 0.64, -1.2);
+    group.add(fenderR);
+    // Viistoperä-ohjaamo
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.52, 2.2), glassMat);
+    cabin.position.set(0, 1.25, -0.35);
+    group.add(cabin);
+    // Ralliraidat
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.16, 3.88), accentMat);
+    stripe.position.y = 0.72;
+    group.add(stripe);
+    // Iso takaspoileri
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.1, 0.45), accentMat);
+    wing.position.set(0, 1.54, -1.75);
+    group.add(wing);
+  } else {
+    // Subaru Impreza WRC Sedan
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.62, 4.15), paintMat);
+    body.position.y = 0.72;
+    group.add(body);
+    const hoodScoop = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.14, 0.6), accentMat);
+    hoodScoop.position.set(0, 1.06, 1.0);
+    group.add(hoodScoop);
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.54, 0.52, 1.95), glassMat);
+    cabin.position.set(0, 1.25, -0.15);
+    group.add(cabin);
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.12, 0.42), paintMat);
+    wing.position.set(0, 1.38, -1.85);
+    group.add(wing);
+    const wingSideL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.36, 0.42), accentMat);
+    wingSideL.position.set(-0.9, 1.22, -1.85);
+    group.add(wingSideL);
+    const wingSideR = wingSideL.clone();
+    wingSideR.position.x = 0.9;
+    group.add(wingSideR);
+  }
+
+  // Ajovalot + Rallin lisävalopatteri keulalla
+  [-0.65, -0.22, 0.22, 0.65].forEach(lx => {
+    const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.1, 10), lightMat);
+    lamp.rotation.x = Math.PI / 2;
+    lamp.position.set(lx, 0.78, 1.98);
+    group.add(lamp);
+  });
+
+  // Takavalot
+  [-0.68, 0.68].forEach(tx => {
+    const tlamp = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.16, 0.08), tailMat);
+    tlamp.position.set(tx, 0.78, -1.96);
+    group.add(tlamp);
+  });
+
+  // Renkaat ja valkoiset rallivanteet
+  const tireGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.28, 16);
+  const rimGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.30, 12);
+  const tireMat = new THREE.MeshLambertMaterial({ color: 0x141414 });
+  const rimMat = new THREE.MeshStandardMaterial({ color: 0xeeeeee, metalness: 0.5 });
+
+  const wPos = [
+    [-0.94, 0.38, 1.25], [0.94, 0.38, 1.25],
+    [-0.94, 0.38, -1.25], [0.94, 0.38, -1.25]
+  ];
+  wPos.forEach(p => {
+    const tire = new THREE.Mesh(tireGeo, tireMat);
+    tire.rotation.z = Math.PI / 2;
+    tire.position.set(...p);
+    group.add(tire);
+    const rim = new THREE.Mesh(rimGeo, rimMat);
+    rim.rotation.z = Math.PI / 2;
+    rim.position.set(...p);
+    group.add(rim);
+  });
+
+  return group;
+}
+
+// ==========================================
+// 4. PELIMOOTTORI, RADAN RAKENNUS & FYSIIKKA
+// ==========================================
+let scene, camera, renderer;
+let gameMode = 'ai'; // 'championship', 'ai', 'time', 'mp_host', 'mp_client'
+let isRunning = false;
+let startTime = 0;
+let currentStage = STAGES_DB[0];
+const input = { left: false, right: false, gas: false, brake: false };
+
+class RallyCar {
+  constructor(carSpec, isPlayer) {
+    this.spec = carSpec;
+    this.isPlayer = isPlayer;
+    this.pos = new THREE.Vector3(0, 0, 0);
+    this.vel = new THREE.Vector3(0, 0, 0);
+    this.heading = 0;
+    this.steerAngle = 0; // Progressiivinen ohjauskulma!
+    this.speed = 0;
+    this.vy = 0;
+    this.grounded = true;
+    this.jumpStartZ = null;
+    this.mesh = buildDetailedCarMesh(carSpec);
+    scene.add(this.mesh);
+  }
+}
+
+let playerCar, rivalCar;
+let dustParticles = [];
+let stageGroup;
+
+function initThree() {
+  const canvas = document.getElementById('gameCanvas');
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 450);
+
+  renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+  const hemiLight = new THREE.HemisphereLight(0xffffff, 0x334433, 0.9);
+  scene.add(hemiLight);
+  const dirLight = new THREE.DirectionalLight(0xfff5e0, 1.0);
+  dirLight.position.set(60, 120, 40);
+  scene.add(dirLight);
+
+  setupControls();
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+}
+
+function buildStageEnvironment(stage) {
+  if (stageGroup) scene.remove(stageGroup);
+  stageGroup = new THREE.Group();
+  scene.add(stageGroup);
+
+  scene.background = new THREE.Color(stage.skyColor);
+  scene.fog = new THREE.FogExp2(stage.fogColor, 0.0042);
+
+  const len = stage.length;
+  const groundGeo = new THREE.PlaneGeometry(340, len + 300, 32, 220);
+  groundGeo.rotateX(-Math.PI / 2);
+  const posAttr = groundGeo.attributes.position;
+  for (let i = 0; i < posAttr.count; i++) {
+    const z = posAttr.getZ(i) + len / 2;
+    posAttr.setZ(i, z);
+    posAttr.setY(i, stage.heightFn(z) - 0.18);
+  }
+  groundGeo.computeVertexNormals();
+  const ground = new THREE.Mesh(groundGeo, new THREE.MeshLambertMaterial({ color: stage.groundColor }));
+  stageGroup.add(ground);
+
+  const segments = 420;
+  const stepZ = len / segments;
+  const roadMat = new THREE.MeshLambertMaterial({ color: stage.roadColor });
+  const bankMat = new THREE.MeshLambertMaterial({ color: stage.treeType === 'snow' ? 0xffffff : 0x6b533b });
+
+  for (let i = 0; i < segments; i++) {
+    const z1 = i * stepZ;
+    const z2 = (i + 1) * stepZ;
+    const x1 = stage.curveFn(z1);
+    const x2 = stage.curveFn(z2);
+    const y1 = stage.heightFn(z1);
+    const y2 = stage.heightFn(z2);
+
+    const seg = new THREE.Mesh(new THREE.BoxGeometry(11.5, 0.25, stepZ + 0.5), roadMat);
+    seg.position.set((x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2);
+    seg.rotation.y = Math.atan2(x2 - x1, stepZ);
+    seg.rotation.x = -Math.atan2(y2 - y1, stepZ);
+    stageGroup.add(seg);
+
+    // Lumipenkat tai tienreunat
+    if (stage.treeType === 'snow' || stage.treeType === 'alpine') {
+      [-6.1, 6.1].forEach(offset => {
+        const bank = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.65, stepZ + 0.5), bankMat);
+        bank.position.set((x1 + x2) / 2 + offset, (y1 + y2) / 2 + 0.25, (z1 + z2) / 2);
+        bank.rotation.y = seg.rotation.y;
+        stageGroup.add(bank);
+      });
+    }
+
+    // Ympäristökohteet
+    if (i % 2 === 0) {
+      addEnvironmentProp(x1 - 10 - Math.random() * 20, y1, z1, stage.treeType);
+      addEnvironmentProp(x1 + 10 + Math.random() * 20, y1, z1, stage.treeType);
+    }
+  }
+
+  // Maalikaari
+  const finish = new THREE.Mesh(new THREE.BoxGeometry(13.5, 5.2, 1), new THREE.MeshBasicMaterial({ color: 0x0052B4 }));
+  finish.position.set(stage.curveFn(len), stage.heightFn(len) + 2.6, len);
+  stageGroup.add(finish);
+}
+
+function addEnvironmentProp(x, y, z, type) {
+  const g = new THREE.Group();
+  if (type === 'savanna') {
+    // Akaasiapuu
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 4.5, 6), new THREE.MeshLambertMaterial({ color: 0x5c4033 }));
+    trunk.position.y = 2.25;
+    g.add(trunk);
+    const canopy = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 2.5, 0.8, 8), new THREE.MeshLambertMaterial({ color: 0x556b2f }));
+    canopy.position.y = 4.6;
+    g.add(canopy);
+  } else if (type === 'alpine') {
+    // Kallioita ja vuoristokuusia
+    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(2.2), new THREE.MeshLambertMaterial({ color: 0x6e737b }));
+    rock.position.y = 1.2;
+    g.add(rock);
+  } else {
+    // Suomi / Ruotsi: Koivut ja lumiset/vihreät kuuset
+    const isBirch = type === 'finland' && Math.random() > 0.45;
+    const trunk = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.2, 0.3, 4.2, 6),
+      new THREE.MeshLambertMaterial({ color: isBirch ? 0xf0f0f0 : 0x4a3525 })
+    );
+    trunk.position.y = 2.1;
+    g.add(trunk);
+    const leafColor = type === 'snow' ? 0xe8f1f5 : (isBirch ? 0x4ca64c : 0x1b4d2e);
+    const leaves = new THREE.Mesh(new THREE.ConeGeometry(isBirch ? 1.8 : 2.3, 6.2, 7), new THREE.MeshLambertMaterial({ color: leafColor }));
+    leaves.position.y = 5.6;
+    g.add(leaves);
+  }
+  g.position.set(x, y, z);
+  stageGroup.add(g);
+}
+
+// ==========================================
+// 5. REALISTISEMPI SIMCADE-FYSIIKKA
+// ==========================================
+function updateCarPhysics(car, ctrl, dt) {
+  const spec = car.spec;
+  
+  // 1. Maaston kaltevuus (Ylämäki hidastaa, alamäki kiihdyttää!)
+  const yNow = currentStage.heightFn(car.pos.z);
+  const yAhead = currentStage.heightFn(car.pos.z + 2.0);
+  const slopeAngle = Math.atan2(yAhead - yNow, 2.0); // Positiivinen = ylämäki
+  const gravitySlopeForce = Math.sin(slopeAngle) * 24.0; // Voimakas vaikutus nopeuteen!
+
+  // 2. Progressiivinen ohjaus (Pieni napautus kääntää vain vähän!)
+  const targetSteer = (ctrl.left ? 1 : 0) - (ctrl.right ? 1 : 0);
+  const steerResponse = targetSteer !== 0 ? 3.8 : 6.5; // Kääntyy pehmeästi, palautuu nopeasti
+  car.steerAngle += (targetSteer - car.steerAngle) * Math.min(1, steerResponse * dt);
+
+  // 3. Moottorin vääntö, ilmanvastus ja mäkivoimat
+  if (car.grounded) {
+    if (ctrl.gas) {
+      // Kiihtyvyys hiipuu luonnollisesti lähestyttäessä huippunopeutta
+      const powerCurve = Math.max(0.15, 1 - Math.pow(Math.max(0, car.speed) / spec.topSpeed, 2.2));
+      car.speed += (spec.accel * powerCurve - gravitySlopeForce) * dt;
+    } else if (ctrl.brake) {
+      car.speed -= (36 + gravitySlopeForce) * dt;
+    } else {
+      // Moottorijarrutus + vierintävastus + mäen vaikutus (alamäessä vauhti kiihtyy vapaallakin!)
+      const drag = 4.5 + Math.abs(car.speed) * 0.08;
+      car.speed -= (Math.sign(car.speed) * drag + gravitySlopeForce) * dt;
+    }
+  } else {
+    // Ilmassa auto ei kiihdy kaasulla, vain ilmanvastus vaikuttaa
+    car.speed -= car.speed * 0.05 * dt;
+  }
+
+  // Tien ulkopuolella (nurmi/hiekka) hidastaa
+  const roadX = currentStage.curveFn(car.pos.z);
+  const onRoad = Math.abs(car.pos.x - roadX) < 5.8;
+  if (!onRoad && car.grounded) {
+    car.speed *= Math.pow(0.45, dt);
+  }
+  car.speed = Math.max(-14, Math.min(spec.topSpeed * 1.18, car.speed)); // Alamäessä voi ylittää tasamaan huipun!
+
+  // 4. Kääntyminen ja soran sivuluisu (Drift)
+  if (car.grounded) {
+    const speedFactor = Math.min(Math.abs(car.speed) / 14, 1.0);
+    // Suurissa nopeuksissa ohjaus on vakaampi (ei yliherkkä)
+    const highSpeedDamp = 1.0 - (Math.abs(car.speed) / (spec.topSpeed * 2.2));
+    car.heading += car.steerAngle * spec.steerSpeed * speedFactor * highSpeedDamp * dt * Math.sign(car.speed || 1);
+  }
+
+  const targetVx = Math.sin(car.heading) * car.speed;
+  const targetVz = Math.cos(car.heading) * car.speed;
+  const grip = (onRoad ? spec.grip : spec.grip * 0.65) * currentStage.gripMult;
+
+  if (car.grounded) {
+    car.vel.x += (targetVx - car.vel.x) * Math.min(1, grip * dt);
+    car.vel.z += (targetVz - car.vel.z) * Math.min(1, grip * dt);
+  }
+
+  car.pos.x += car.vel.x * dt;
+  car.pos.z += car.vel.z * dt;
+
+  // 5. Hypyt ja ilmalennon pituuden mittaus!
+  const groundY = currentStage.heightFn(car.pos.z);
+  if (car.pos.y <= groundY + 0.06 && car.vy <= 0) {
+    const nextGroundY = currentStage.heightFn(car.pos.z + car.vel.z * 0.12);
+    const slopeVel = (nextGroundY - groundY) / 0.12;
+    if (car.vy - slopeVel > 1.8 && car.speed > 24) {
+      // Auto irtoaa maasta hyppyyn!
+      car.grounded = false;
+      if (car.isPlayer && car.jumpStartZ === null) {
+        car.jumpStartZ = car.pos.z;
+      }
+    } else {
+      // Maassa kiinni – jos juuri laskeuduttiin hypystä, näytetään pituus!
+      if (!car.grounded && car.isPlayer && car.jumpStartZ !== null) {
+        const jumpDist = Math.round(car.pos.z - car.jumpStartZ);
+        if (jumpDist >= 10) {
+          showJumpDistance(jumpDist);
+        }
+        car.jumpStartZ = null;
+      }
+      car.pos.y = groundY;
+      car.vy = slopeVel;
+      car.grounded = true;
+    }
+  } else {
+    car.grounded = false;
+    car.vy -= 21 * dt;
+    car.pos.y += car.vy * dt;
+    if (car.pos.y <= groundY) {
+      if (car.isPlayer && car.jumpStartZ !== null) {
+        const jumpDist = Math.round(car.pos.z - car.jumpStartZ);
+        if (jumpDist >= 10) {
+          showJumpDistance(jumpDist);
+        }
+        car.jumpStartZ = null;
+      }
+      car.pos.y = groundY;
+      car.vy = 0;
+      car.grounded = true;
+    }
+  }
+
+  // 6. 3D-mallin asento (kallistus mutkissa + nokan kulma mäissä)
+  car.mesh.position.copy(car.pos);
+  car.mesh.rotation.y = car.heading;
+  car.mesh.rotation.x = car.grounded ? -slopeAngle : Math.max(-0.35, Math.min(0.35, -car.vy * 0.025));
+  const slideRoll = (targetVx - car.vel.x) * 0.032;
+  car.mesh.rotation.z = Math.max(-0.22, Math.min(0.22, slideRoll));
+
+  if (car.grounded && Math.abs(car.speed) > 10 && Math.random() < 0.55) {
+    spawnDust(car.pos);
+  }
+}
+
+function showJumpDistance(meters) {
+  const banner = document.getElementById('jumpBanner');
+  banner.innerText = `✈️ HYPPY: ${meters} m!`;
+  banner.style.display = 'block';
+  clearTimeout(window.jumpTimer);
+  window.jumpTimer = setTimeout(() => { banner.style.display = 'none'; }, 3000);
+}
+
+// Autojen välinen törmäys ja töniminen (Massat huomioitu!)
+function handleCarCollisions(c1, c2) {
+  if (!c1 || !c2) return;
+  const dx = c2.pos.x - c1.pos.x;
+  const dz = c2.pos.z - c1.pos.z;
+  const dy = Math.abs(c2.pos.y - c1.pos.y);
+  const dist = Math.hypot(dx, dz);
+  const minDist = 2.35;
+
+  if (dist < minDist && dy < 1.5 && dist > 0.01) {
+    const nx = dx / dist;
+    const nz = dz / dist;
+    const overlap = minDist - dist;
+
+    const totalMass = c1.spec.mass + c2.spec.mass;
+    const r1 = c2.spec.mass / totalMass;
+    const r2 = c1.spec.mass / totalMass;
+
+    c1.pos.x -= nx * overlap * r1;
+    c1.pos.z -= nz * overlap * r1;
+    c2.pos.x += nx * overlap * r2;
+    c2.pos.z += nz * overlap * r2;
+
+    const relVx = c2.vel.x - c1.vel.x;
+    const relVz = c2.vel.z - c1.vel.z;
+    const velAlongNormal = relVx * nx + relVz * nz;
+
+    if (velAlongNormal < 0) {
+      const impulse = -(1 + 0.85) * velAlongNormal * 0.7;
+      c1.vel.x -= impulse * nx * r1 * 1.6;
+      c1.vel.z -= impulse * nz * r1 * 1.6;
+      c2.vel.x += impulse * nx * r2 * 1.6;
+      c2.vel.z += impulse * nz * r2 * 1.6;
+      c1.heading -= nx * 0.07 * r1;
+      c2.heading += nx * 0.07 * r2;
+    }
+  }
+}
+
+// Tekoälykuski
+function updateAI(ai) {
+  const lookAheadZ = ai.pos.z + 16;
+  let targetX = currentStage.curveFn(lookAheadZ);
+  if (Math.abs(ai.pos.z - playerCar.pos.z) < 6 && Math.abs(ai.pos.x - playerCar.pos.x) < 4) {
+    targetX = (targetX + playerCar.pos.x) * 0.5;
+  }
+  const desiredAngle = Math.atan2(targetX - ai.pos.x, 16);
+  const diff = desiredAngle - ai.heading;
+  return {
+    gas: ai.speed < ai.spec.topSpeed * 0.9,
+    brake: Math.abs(diff) > 0.35 && ai.speed > 28,
+    left: diff > 0.04,
+    right: diff < -0.04
+  };
+}
+
+// Kartanlukijan nuottien tunnistus radasta
+function checkPacenotes() {
+  const z = playerCar.pos.z;
+  const h1 = currentStage.heightFn(z + 18);
+  const h2 = currentStage.heightFn(z + 30);
+  if (h2 - h1 < -1.8 && playerCar.speed > 28) {
+    speakPacenote("Varo! Iso hyppy yli nypyn!");
+    return;
+  }
+  const xNow = currentStage.curveFn(z + 10);
+  const xAhead = currentStage.curveFn(z + 35);
+  const dx = xAhead - xNow;
+  if (dx > 9) speakPacenote("Kolme vasen, kirraa!");
+  else if (dx < -9) speakPacenote("Kolme oikea, kirraa!");
+  else if (dx > 4.5) speakPacenote("Viisi vasen yli nypyn");
+  else if (dx < -4.5) speakPacenote("Viisi oikea yli nypyn");
+}
+
+// Pölypartikkelit
+function spawnDust(pos) {
+  const color = currentStage.treeType === 'snow' ? 0xffffff : 0xc2a378;
+  const p = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 0.45), new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.5 }));
+  p.position.set(pos.x + (Math.random() - 0.5), pos.y + 0.25, pos.z - 1.8);
+  scene.add(p);
+  dustParticles.push({ mesh: p, life: 0.45 });
+}
+
+function updateDust(dt) {
+  for (let i = dustParticles.length - 1; i >= 0; i--) {
+    const d = dustParticles[i];
+    d.life -= dt;
+    d.mesh.position.y += 1.1 * dt;
+    d.mesh.scale.multiplyScalar(1.03);
+    d.mesh.material.opacity = d.life;
+    if (d.life <= 0) {
+      scene.remove(d.mesh);
+      dustParticles.splice(i, 1);
+    }
+  }
+}
+
+// ==========================================
+// 6. KAKSINPELI (WEBRTC) & RALLISARJA
+// ==========================================
+let peer, conn;
+function hostMultiplayer() {
+  const code = Math.random().toString(36).substring(2, 6).toUpperCase();
+  const status = document.getElementById('mpStatus');
+  status.innerText = "Luodaan huonetta...";
+  peer = new Peer('suomirally-' + code);
+  peer.on('open', () => {
+    status.innerHTML = `Huonekoodi: <strong style="font-size:16px; color:#fff">${code}</strong> – Odotetaan toista pelaajaa...`;
+  });
+  peer.on('connection', (connection) => {
+    conn = connection;
+    setupConnection();
+    startGame('mp_host');
+  });
+}
+
+function joinMultiplayer() {
+  const code = document.getElementById('joinCode').value.trim().toUpperCase();
+  if (code.length < 4) return;
+  const status = document.getElementById('mpStatus');
+  status.innerText = "Yhdistetään...";
+  peer = new Peer();
+  peer.on('open', () => {
+    conn = peer.connect('suomirally-' + code);
+    conn.on('open', () => {
+      setupConnection();
+      startGame('mp_client');
+    });
+  });
+}
+
+function setupConnection() {
+  conn.on('data', (data) => {
+    if (rivalCar && data.pos) {
+      rivalCar.pos.lerp(new THREE.Vector3(data.pos.x, data.pos.y, data.pos.z), 0.65);
+      rivalCar.vel.set(data.vel.x, 0, data.vel.z);
+      rivalCar.heading = data.heading;
+      rivalCar.mesh.position.copy(rivalCar.pos);
+      rivalCar.mesh.rotation.y = rivalCar.heading;
+    }
+  });
+}
+
+let champStageIdx = 0;
+function startGame(mode) {
+  gameMode = mode;
+  if (mode === 'championship') {
+    champStageIdx = 0;
+    currentStage = STAGES_DB[0];
+  } else {
+    currentStage = STAGES_DB[selectedStageIdx];
+  }
+  launchStage();
+}
+
+function launchStage() {
+  document.getElementById('menu').style.display = 'none';
+  document.getElementById('finishModal').style.display = 'none';
+  document.getElementById('hud').style.display = 'flex';
+  document.getElementById('controls').style.display = 'flex';
+  document.getElementById('hudStageLabel').innerText = currentStage.name.split(':')[0];
+
+  if (!scene) initThree();
+  buildStageEnvironment(currentStage);
+
+  if (playerCar) scene.remove(playerCar.mesh);
+  if (rivalCar) scene.remove(rivalCar.mesh);
+
+  const playerSpec = CARS_DB.find(c => c.id === selectedCarId) || CARS_DB[0];
+  playerCar = new RallyCar(playerSpec, true);
+  playerCar.pos.set(gameMode === 'mp_client' ? 2.2 : -2.2, 0, 5);
+
+  if (gameMode !== 'time') {
+    const rivalSpec = CARS_DB[(CARS_DB.indexOf(playerSpec) + 1) % 2];
+    rivalCar = new RallyCar(rivalSpec, false);
+    rivalCar.pos.set(gameMode === 'mp_client' ? -2.2 : 2.2, 0, 5);
+    document.getElementById('posBox').style.display = 'block';
+  } else {
+    rivalCar = null;
+    document.getElementById('posBox').style.display = 'none';
+  }
+
+  speakPacenote("Viisi, neljä, kolme, kaksi, yksi, aja!");
+  startTime = performance.now();
+  isRunning = true;
+  lastTime = performance.now();
+  requestAnimationFrame(gameLoop);
+}
+
+let lastTime = 0;
+function gameLoop(now) {
+  if (!isRunning) return;
+  const dt = Math.min((now - lastTime) / 1000, 0.05);
+  lastTime = now;
+
+  updateCarPhysics(playerCar, input, dt);
+
+  if ((gameMode === 'ai' || gameMode === 'championship') && rivalCar) {
+    const aiCtrl = updateAI(rivalCar);
+    updateCarPhysics(rivalCar, aiCtrl, dt);
+    handleCarCollisions(playerCar, rivalCar);
+  } else if ((gameMode === 'mp_host' || gameMode === 'mp_client') && rivalCar) {
+    handleCarCollisions(playerCar, rivalCar);
+    if (conn && conn.open) {
+      conn.send({
+        pos: { x: playerCar.pos.x, y: playerCar.pos.y, z: playerCar.pos.z },
+        vel: { x: playerCar.vel.x, z: playerCar.vel.z },
+        heading: playerCar.heading
+      });
+    }
+  }
+
+  updateDust(dt);
+  checkPacenotes();
+
+  const camOffset = new THREE.Vector3(-Math.sin(playerCar.heading) * 7.2, 3.2, -Math.cos(playerCar.heading) * 7.2);
+  camera.position.lerp(playerCar.pos.clone().add(camOffset), 10 * dt);
+  camera.lookAt(playerCar.pos.x + Math.sin(playerCar.heading) * 11, playerCar.pos.y + 1.1, playerCar.pos.z + Math.cos(playerCar.heading) * 11);
+
+  const elapsed = (now - startTime) / 1000;
+  document.getElementById('hudTime').innerText = formatTime(elapsed);
+  document.getElementById('hudSpeed').innerText = Math.round(Math.abs(playerCar.speed) * 3.6);
+  if (rivalCar) {
+    document.getElementById('hudPos').innerText = playerCar.pos.z >= rivalCar.pos.z ? "1/2" : "2/2";
+  }
+
+  if (playerCar.pos.z >= currentStage.length) {
+    finishStage(elapsed);
+    return;
+  }
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(gameLoop);
+}
+
+function finishStage(elapsed) {
+  isRunning = false;
+  const won = !rivalCar || playerCar.pos.z >= rivalCar.pos.z;
+  const unlockDiv = document.getElementById('unlockContainer');
+  unlockDiv.innerHTML = '';
+
+  document.getElementById('finishTitle').innerText = gameMode === 'time' ? "MAALISSA!" : (won ? "🏆 ERIKOISKOKEEN VOITTO!" : "2. SIJA");
+  document.getElementById('finishStats').innerText = `${currentStage.name} • Aika: ${formatTime(elapsed)}`;
+
+  // Palkintojen avaaminen voitoista!
+  if (won && gameMode !== 'time') {
+    const stageIdx = STAGES_DB.indexOf(currentStage);
+    const newlyUnlocked = CARS_DB.filter(c => c.unlockStage === stageIdx && !unlockedCars.includes(c.id));
+    if (newlyUnlocked.length > 0) {
+      newlyUnlocked.forEach(c => unlockedCars.push(c.id));
+      localStorage.setItem('sr_unlocked_cars', JSON.stringify(unlockedCars));
+      const names = newlyUnlocked.map(c => c.name).join(' & ');
+      unlockDiv.innerHTML = `<div class="unlock-banner">🎁 UUSI KLASSIKKOAUTO AVATTU:<br>${names}!</div>`;
+    }
+  }
+
+  const nextBtn = document.getElementById('nextBtn');
+  if (gameMode === 'championship' && won && champStageIdx < STAGES_DB.length - 1) {
+    nextBtn.innerText = "SEURAAVA RALLI ➔";
+    nextBtn.onclick = () => {
+      champStageIdx++;
+      currentStage = STAGES_DB[champStageIdx];
+      launchStage();
+    };
+  } else {
+    nextBtn.innerText = "TAKAISIN VALIKKOON";
+    nextBtn.onclick = () => {
+      document.getElementById('finishModal').style.display = 'none';
+      document.getElementById('hud').style.display = 'none';
+      document.getElementById('controls').style.display = 'none';
+      document.getElementById('menu').style.display = 'flex';
+      renderMenu();
+    };
+  }
+
+  document.getElementById('finishModal').style.display = 'flex';
+}
+
+function formatTime(sec) {
+  const m = Math.floor(sec / 60).toString().padStart(2, '0');
+  const s = (sec % 60).toFixed(1).padStart(4, '0');
+  return `${m}:${s}`;
+}
+
+function setupControls() {
+  const bindTouch = (id, key) => {
+    const el = document.getElementById(id);
+    const on = (e) => { e.preventDefault(); input[key] = true; el.classList.add('active'); };
+    const off = (e) => { e.preventDefault(); input[key] = false; el.classList.remove('active'); };
+    el.addEventListener('touchstart', on, { passive: false });
+    el.addEventListener('touchend', off, { passive: false });
+    el.addEventListener('mousedown', on);
+    el.addEventListener('mouseup', off);
+    el.addEventListener('mouseleave', off);
+  };
+  bindTouch('btnLeft', 'left');
+  bindTouch('btnRight', 'right');
+  bindTouch('btnGas', 'gas');
+  bindTouch('btnBrake', 'brake');
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft' || e.key === 'a') input.left = true;
+    if (e.key === 'ArrowRight' || e.key === 'd') input.right = true;
+    if (e.key === 'ArrowUp' || e.key === 'w') input.gas = true;
+    if (e.key === 'ArrowDown' || e.key === 's') input.brake = true;
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.key === 'ArrowLeft' || e.key === 'a') input.left = false;
+    if (e.key === 'ArrowRight' || e.key === 'd') input.right = false;
+    if (e.key === 'ArrowUp' || e.key === 'w') input.gas = false;
+    if (e.key === 'ArrowDown' || e.key === 's') input.brake = false;
+  });
+}
+</script>
+</body>
+</html>
