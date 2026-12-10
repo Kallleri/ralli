@@ -1,0 +1,114 @@
+<title>KR78 Ralli</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,800&family=Barlow:wght@400;600&display=swap">
+<style>
+/* Yksi tumma ulkoasu: koko ruudun peli, tiekirja-tyyliset kortit */
+:root{ color-scheme:dark; --ink:#0e1512; --panel:rgba(12,20,16,.82); --paper:#f3efe2; --dim:#a9b5ab; --flag:#ffc61a; --go:#2fbf71; --stop:#ef5a45;
+  --disp:'Barlow Condensed','Arial Narrow',sans-serif; --body:'Barlow',system-ui,sans-serif; }
+html,body{height:100%;}
+[hidden]{display:none!important}
+body{margin:0;background:var(--ink);color:var(--paper);font:15px/1.4 var(--body);overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0;}
+button:focus-visible{outline:3px solid var(--flag);outline-offset:2px;}
+.safe{position:fixed;left:max(10px,env(safe-area-inset-left,0px));right:max(10px,env(safe-area-inset-right,0px));top:calc(8px + env(safe-area-inset-top,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));pointer-events:none;}
+.safe button,.safe .touch{pointer-events:auto;}
+#menu{position:fixed;inset:0;overflow-y:auto;touch-action:pan-y;background:linear-gradient(90deg,rgba(10,18,14,.92),rgba(10,18,14,.7) 55%,rgba(10,18,14,.15));}
+.wrap{max-width:660px;padding-block:calc(18px + env(safe-area-inset-top,0px)) calc(24px + env(safe-area-inset-bottom,0px));padding-left:max(18px,env(safe-area-inset-left,0px));padding-right:max(18px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:14px;}
+h1{font:italic 800 clamp(42px,10vw,66px)/.88 var(--disp);margin:0;text-transform:uppercase;}
+h1 span{display:block;color:var(--flag);}
+.lbl{font:700 13px var(--disp);letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin-bottom:6px;}
+.row{display:flex;flex-wrap:wrap;gap:8px;}
+.opt{border:2px solid rgba(243,239,226,.22);border-radius:4px;padding:8px 12px;font:700 18px var(--disp);text-transform:uppercase;background:var(--panel);}
+.opt[aria-pressed="true"]{border-color:var(--flag);background:var(--flag);color:var(--ink);}
+.stage{flex:1 1 150px;min-width:0;text-align:left;display:flex;flex-direction:column;gap:2px;}
+.stage small{font:400 13px/1.25 var(--body);text-transform:none;opacity:.85;}
+.stage canvas{width:100%;height:56px;}
+.rally{flex:1 1 150px;min-width:0;text-align:left;display:flex;flex-direction:column;gap:1px;}
+.rally small,.car small{font:400 13px/1.25 var(--body);text-transform:none;opacity:.85;}
+.car{flex:1 1 170px;min-width:0;max-width:260px;text-align:left;display:flex;flex-direction:column;gap:3px;}
+.car.locked{opacity:.55;border-style:dashed;} .car .desc{font-size:12px;}
+.stats{display:grid;grid-template-columns:1fr;gap:2px;margin:2px 0;}
+.stat{display:grid;grid-template-columns:70px 1fr;align-items:center;gap:6px;font:600 11px var(--disp);letter-spacing:.08em;text-transform:uppercase;}
+.stat i{display:block;height:5px;background:rgba(243,239,226,.18);border-radius:3px;overflow:hidden;} .stat b{display:block;height:100%;background:currentColor;opacity:.85;}
+.car[aria-pressed="true"] .stat i{background:rgba(14,21,18,.25);}
+#stages.static .stage{cursor:default;}
+.big{background:var(--go);color:#06210f;font:italic 800 30px var(--disp);text-transform:uppercase;padding:12px 26px;border-radius:4px;align-self:flex-start;}
+.big:disabled{background:#41504a;color:var(--dim);cursor:default;}
+.note{background:var(--panel);border-radius:4px;padding:10px 12px;max-width:52ch;}
+.help{color:var(--dim);font-size:13px;max-width:56ch;}
+/* HUD */
+#timebox{position:absolute;left:0;top:0;background:var(--panel);border-radius:4px;padding:4px 12px 6px;min-width:118px;}
+#time{font:700 34px/1 var(--disp);font-variant-numeric:tabular-nums;}
+#delta{font:700 18px var(--disp);font-variant-numeric:tabular-nums;min-height:20px;}
+#pace{position:absolute;left:50%;top:0;transform:translateX(-50%);display:flex;gap:8px;align-items:center;background:var(--paper);color:var(--ink);border-radius:4px;padding:4px 12px 4px 6px;white-space:nowrap;}
+#pace canvas{width:48px;height:48px;}
+#pace b{display:block;font:italic 800 24px/1 var(--disp);text-transform:uppercase;}
+#pace span{font:600 13px var(--disp);}
+#tools{position:absolute;right:0;top:0;display:flex;gap:6px;}
+#tools #tAbort{width:auto;padding:0 12px;color:var(--stop);}
+#dmg{position:absolute;left:0;top:78px;display:grid;gap:3px;width:104px;}
+#dmg div{position:relative;height:13px;background:rgba(12,20,16,.7);border-radius:3px;overflow:hidden;}
+#dmg i{position:absolute;inset:0 auto 0 0;width:0;background:var(--go);} #dmg .mid i{background:var(--flag);} #dmg .bad i{background:var(--stop);}
+#dmg span{position:absolute;left:5px;top:-1px;font:700 11px/14px var(--disp);letter-spacing:.06em;text-transform:uppercase;text-shadow:0 1px 2px #000;}
+#tools button{width:40px;height:40px;border-radius:4px;background:var(--panel);font:700 15px var(--disp);}
+#bar{position:absolute;left:2px;top:150px;height:34%;width:6px;background:rgba(0,0,0,.45);border-radius:3px;}
+#bar i{position:absolute;left:-4px;width:14px;height:14px;border-radius:50%;margin-bottom:-7px;border:2px solid var(--ink);}
+#speed{position:absolute;left:50%;bottom:0;transform:translateX(-50%);text-align:center;text-shadow:0 2px 6px #000;}
+#speed b{font:italic 800 52px/1 var(--disp);font-variant-numeric:tabular-nums;}
+#speed span{display:block;font:700 14px var(--disp);}
+#msg{position:absolute;left:0;right:0;top:30%;text-align:center;font:italic 800 clamp(40px,12vw,84px)/1 var(--disp);text-shadow:0 4px 18px #000;}
+#jump{position:absolute;left:0;right:0;top:19%;text-align:center;text-shadow:0 3px 14px #000;animation:jp .35s ease-out;pointer-events:none;}
+#jump b{display:block;font:italic 800 clamp(48px,13vw,92px)/1 var(--disp);font-variant-numeric:tabular-nums;color:var(--flag);}
+#jump span{font:700 20px var(--disp);letter-spacing:.14em;text-transform:uppercase;}
+@keyframes jp{from{transform:scale(1.5);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){#jump{animation:none}}
+#toast{position:absolute;left:50%;transform:translateX(-50%);top:70px;background:var(--panel);padding:6px 14px;border-radius:4px;font:700 17px var(--disp);white-space:nowrap;}
+.touch{position:absolute;touch-action:none;display:flex;align-items:center;justify-content:center;background:rgba(12,20,16,.45);border:2px solid rgba(243,239,226,.4);border-radius:50%;font:700 17px var(--disp);text-transform:uppercase;}
+.touch.on{background:rgba(255,198,26,.75);color:var(--ink);}
+#bL,#bR{width:min(19vw,92px);height:min(19vw,92px);bottom:6px;font-size:30px;}
+#bL{left:0;} #bR{left:calc(min(19vw,92px) + 12px);}
+#slide{left:0;bottom:6px;width:min(38vw,230px);height:84px;border-radius:42px;}
+#knob{position:absolute;width:64px;height:64px;border-radius:50%;background:var(--flag);opacity:.85;pointer-events:none;}
+#bG{right:0;bottom:6px;width:min(19vw,92px);height:min(19vw,92px);border-color:var(--go);}
+#bB{right:calc(min(19vw,92px) + 12px);bottom:6px;width:min(17vw,80px);height:min(17vw,80px);border-color:var(--stop);}
+#bH{right:4px;bottom:calc(min(19vw,92px) + 18px);width:min(15vw,70px);height:min(15vw,70px);font-size:14px;}
+@media (orientation:portrait){ #speed{bottom:calc(min(19vw,92px) + 30px);} #pace{top:60px;} #toast{top:126px;} }
+@media (max-height:520px){ .wrap{max-width:660px;gap:8px;padding-block:calc(8px + env(safe-area-inset-top,0px)) calc(16px + env(safe-area-inset-bottom,0px));}
+  h1{font-size:34px;} h1 span{display:inline;margin-left:.25em;} .lbl{margin-bottom:3px;} .opt{padding:5px 10px;font-size:16px;} .stage canvas{height:28px;} .stage small:nth-of-type(1){display:none;} .big{font-size:24px;padding:8px 22px;} }
+#panel{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(5,10,8,.55);padding:16px;}
+#panel>div{background:var(--ink);border:2px solid var(--flag);border-radius:6px;padding:18px 22px;min-width:min(360px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:10px;touch-action:pan-y;}
+#panel h2{font:italic 800 34px/1 var(--disp);margin:0;text-transform:uppercase;}
+table{border-collapse:collapse;font:700 22px var(--disp);font-variant-numeric:tabular-nums;}
+@media (max-height:520px){ table{font-size:17px;} #panel>div{padding:10px 16px;gap:6px;} #panel h2{font-size:26px;} #panel{padding:8px;} }
+td{padding:2px 10px 2px 0;} td:last-child{text-align:right;padding-right:0;}
+</style>
+<canvas id="gl"></canvas>
+<div id="hud" class="safe" hidden>
+  <div id="timebox"><div id="time">0:00.00</div><div id="delta"></div></div>
+  <div id="dmg" hidden><div><i></i><span>Moottori</span></div><div><i></i><span>Ohjaus</span></div><div><i></i><span>Jarrut</span></div><div><i></i><span>Jousitus</span></div></div>
+  <div id="pace" hidden><canvas width="96" height="96"></canvas><div><b></b><span></span></div></div>
+  <div id="tools"><button id="tCam" aria-label="Vaihda kamera">CAM</button><button id="tReset" aria-label="Palaa tielle">↺</button><button id="tMenu" aria-label="Tauko">II</button><button id="tAbort" aria-label="Keskeytä">Keskeytä</button></div>
+  <div id="bar"></div>
+  <div id="speed"><b>0</b><span>km/h · vaihde 1</span></div>
+  <div id="jump" hidden><b>0 m</b><span>Hyppy</span></div><div id="msg"></div><div id="toast" hidden></div>
+  <div id="bL" class="touch" data-k="left" aria-label="Vasen">◀</div><div id="bR" class="touch" data-k="right" aria-label="Oikea">▶</div>
+  <div id="slide" class="touch" hidden><div id="knob"></div></div>
+  <div id="bH" class="touch" data-k="hand">Käsij.</div><div id="bB" class="touch" data-k="brake">Jarru</div><div id="bG" class="touch" data-k="gas">Kaasu</div>
+</div>
+<div id="menu"><div class="wrap">
+  <h1>KR78 <span>Ralli</span></h1>
+  <div><div class="lbl">Pelimuoto</div><div class="row" id="modes">
+    <button class="opt" data-v="time">Aika-ajo</button><button class="opt" data-v="rally">Ralli</button><button class="opt" data-v="cpu">Tietokonetta vastaan</button><button class="opt" data-v="duo">Kaksinpeli</button></div></div>
+  <div><div class="lbl">Ralli</div><div class="row" id="rallies"></div></div>
+  <div><div class="lbl" id="stageLbl">Erikoiskoe</div><div class="row" id="stages"></div></div>
+  <div><div class="lbl">Auto</div><div class="row" id="cars"></div></div>
+  <div id="levelBox"><div class="lbl">Vastustajan taso</div><div class="row" id="levels"><button class="opt" data-v="0">Helppo</button><button class="opt" data-v="1">Keskitaso</button><button class="opt" data-v="2">Kova</button><button class="opt" data-v="3">Mestari</button></div></div>
+  <div id="duoBox" class="note" hidden></div>
+  <button class="big" id="go">Lähtöviivalle</button>
+  <div><div class="lbl">Asetukset</div><div class="row">
+    <button class="opt" id="oDmg"></button><button class="opt" id="oGas"></button><button class="opt" id="oSteer"></button><button class="opt" id="oSound"></button><button class="opt" id="oVoice"></button></div></div>
+  <div class="help">Paras pelata puhelin vaakatasossa. Tietokoneella: nuolinäppäimet, välilyönti on käsijarru, R palauttaa tielle ja C vaihtaa kameran.</div>
+</div></div>
+<div id="panel" hidden><div></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
