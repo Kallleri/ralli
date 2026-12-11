@@ -61,9 +61,10 @@ h1 span{display:block;color:var(--flag);}
 #speed b{font:italic 800 52px/1 var(--disp);font-variant-numeric:tabular-nums;}
 #speed span{display:block;font:700 14px var(--disp);}
 #msg{position:absolute;left:0;right:0;top:30%;text-align:center;font:italic 800 clamp(40px,12vw,84px)/1 var(--disp);text-shadow:0 4px 18px #000;}
-#jump{position:absolute;left:0;right:0;top:19%;text-align:center;text-shadow:0 3px 14px #000;animation:jp .35s ease-out;pointer-events:none;}
-#jump b{display:block;font:italic 800 clamp(48px,13vw,92px)/1 var(--disp);font-variant-numeric:tabular-nums;color:var(--flag);}
-#jump span{font:700 20px var(--disp);letter-spacing:.14em;text-transform:uppercase;}
+#jump{position:absolute;right:max(10px,env(safe-area-inset-right,0px));top:max(62px,19%);text-align:right;padding:5px 10px;background:rgba(12,20,16,.55);border-right:3px solid var(--flag);border-radius:4px;animation:jps .3s ease-out;pointer-events:none;}
+#jump b{display:block;font:italic 800 clamp(22px,5vw,32px)/1 var(--disp);font-variant-numeric:tabular-nums;color:var(--flag);}
+#jump span{font:700 10px var(--disp);letter-spacing:.12em;text-transform:uppercase;opacity:.85;}
+@keyframes jps{from{transform:translateX(24px);opacity:0}to{transform:none;opacity:1}}
 @keyframes jp{from{transform:scale(1.5);opacity:0}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){#jump{animation:none}}
 #toast{position:absolute;left:50%;transform:translateX(-50%);top:70px;background:var(--panel);padding:6px 14px;border-radius:4px;font:700 17px var(--disp);white-space:nowrap;}
@@ -458,7 +459,7 @@ function hitCars(a,b,shareA,shareB){
 // tietokonekuskin auto-ominaisuudet vaikeustason mukaan (kovin taso on myös hieman tehokkaampi ja pitävämpi)
 const AI_TUNE=[{power:.9,grip:.97},{power:1.05,grip:1.2},{power:1.16,grip:1.4},{power:1.1,grip:1.7}];
 function applyAI(c,level){ c.power=AI_TUNE[level].power; c.grip=AI_TUNE[level].grip; c.aiLv=level; return c; }
-const AIP={sign:1,apex:.55,apexK:120,hys:[1.8,2.5,3.5,3.5],gain:6,reff:3,lat:[6.5,10.8,13.6,16],dec:[6,9.5,12.5,15]};
+const AIP={sign:1,apex:.55,apexK:120,hys:[1.8,2.5,3.5,3.5],gain:6,reff:3,lat:[6.5,7.63,10.32,16],dec:[6,9.5,12.5,15]};
 function makeProfile(track, level){
   const aLat=AIP.lat[level], dec=AIP.dec[level], P=track.pts, N=track.N, v=new Float32Array(N), m=new Float32Array(N);
   for(let i=0;i<N;i++){ m[i]=MU[surfaceAt(track,{idx:i})]/MU.gravel; const k=Math.abs(P[i].k); const ke=k/(1+k*AIP.reff); v[i]=k>0?Math.min(52,Math.sqrt(aLat*m[i]/ke)+1.5*m[i]):52; }
@@ -643,11 +644,22 @@ function buildWorld(track){
         const wx=q.x+(-Math.cos(q.h))*off*side, wz=q.z+Math.sin(q.h)*off*side; if(!clear(wx,wz,2)) continue; batch(wx,wz).add(box,wx,q.y-.5,wz,.6,1.2,2.2,q.h,wallC); solid(wx,wz,.7); } }
     if(TH.sheep&&R()<.05){ const side=R()<.5?-1:1, off=def.hw+4+R()*20, x=p.x+rx*off*side, z=p.z+rz*off*side; if(clear(x,z,3)){ const y=track.terrain(x,z); for(let k=0;k<3;k++){ batch(x,z).add(ball,x+k*1.3,y+.5,z+(R()-.5)*2,.5,.35,.34,R()*6,white); } } } }
   // yleisö, paalit, mutkamerkit
+  // liput: Suomen lippu aina, sekaan kyseisen maan liput
+  const FLAGS_BY={lumi:['se'],alpit:['fr','mc'],kreikka:['gr'],safari:['ke'],wales:['wales']}, FOREIGN=FLAGS_BY[def.theme]||[]; let cc=0;
+  const FC={w:C('#f5f5f2'),bl:C('#0b4f9c'),sb:C('#006aa7'),sy:C('#fecc00'),fb:C('#0055a4'),fr:C('#ef4135'),mr:C('#ce1126'),gb:C('#0d5eaf'),k:C('#141414'),kr:C('#bb0000'),kg:C('#007a3d'),wg:C('#00a651'),wd:C('#d3202f'),sh:C('#7a1010')};
+  const FLAG={ fi:[['w',0,0,1.3,.8,.05],['bl',-.3,0,.2,.8,.08],['bl',0,0,1.3,.2,.08]],
+    se:[['sb',0,0,1.3,.8,.05],['sy',-.28,0,.2,.8,.08],['sy',0,0,1.3,.2,.08]],
+    fr:[['fb',-.433,0,.433,.8,.05],['w',0,0,.433,.8,.05],['fr',.433,0,.433,.8,.05]],
+    mc:[['mr',0,.2,1.3,.4,.05],['w',0,-.2,1.3,.4,.05]],
+    gr:[['w',0,0,1.3,.8,.05],...[0,2,4,6,8].map(i=>['gb',0,.4-.0444-i*.0889,1.3,.0889,.07]),['gb',-.428,.178,.444,.444,.09],['w',-.428,.178,.09,.444,.1],['w',-.428,.178,.444,.09,.1]],
+    ke:[['k',0,.28,1.3,.24,.05],['w',0,.145,1.3,.03,.05],['kr',0,0,1.3,.26,.05],['w',0,-.145,1.3,.03,.05],['kg',0,-.28,1.3,.24,.05],['sh',0,0,.24,.46,.09],['w',0,0,.1,.3,.1]],
+    wales:[['w',0,.2,1.3,.4,.05],['wg',0,-.2,1.3,.4,.05],['wd',0,0,.62,.3,.09],['wd',.3,.08,.3,.1,.09],['wd',-.2,-.02,.1,.28,.09]] };
+  function flag(b,x,y,z,h,kind){ const sx=Math.sin(h), cz=Math.cos(h), K=1.4; for(const [c,da,dy,wid,hei,th] of FLAG[kind]) b.add(box,x+sx*(.7+da*K),y+dy*K,z+cz*(.7+da*K),th,hei*K,wid*K,h,FC[c]); }
   function crowd(i,side){ const p=P[i], rx=-Math.cos(p.h), rz=Math.sin(p.h);
     for(let n=0;n<16;n++){ const off=def.hw+4.5+(n%3)*1.1+R(), al=(R()-.5)*15, x=p.x+rx*off*side+Math.sin(p.h)*al, z=p.z+rz*off*side+Math.cos(p.h)*al;
       if(!clear(x,z,3)) continue; const b=batch(x,z), y=p.y-.4, c=[red,blue,yellow,white,dark][(R()*5)|0];
       b.add(box,x,y,z,.5,1.2,.35,p.h,c); b.add(ball,x,y+1.45,z,.22,.24,.22,0,C('#d9a47e'));
-      if(n===3){ b.add(trunk,x,y,z,.05,3.2,.05,0,white); b.add(box,x,y+2.4,z+.7,.05,.8,1.3,0,white); b.add(box,x,y+2.68,z+.7,.07,.22,1.3,0,blue); b.add(box,x,y+2.4,z+.55,.07,.8,.22,0,blue); } } }
+      if(n===3||n===8||n===13){ const fo=FOREIGN, kind=n===3?'fi':(fo.length?(n===8||cc%2===0?fo[(cc+(n===13?1:0))%fo.length]:null):(n===8?'fi':null)); if(kind){ b.add(trunk,x,y,z,.05,3.2,.05,0,white); flag(b,x,y+2.4,z,p.h,kind); } } } cc++; }
   for(const c of track.corners){ if(Math.abs(c.ang)<60) continue; const mid=c.i+(c.n>>1), out=c.ang>0?-1:1;
     if(R()<.65) crowd(mid,out);
     for(let i=c.i;i<c.i+c.n;i+=3){ const p=P[i], off=(def.hw+1.7)*out, x=p.x-Math.cos(p.h)*off, z=p.z+Math.sin(p.h)*off;
@@ -940,8 +952,8 @@ const isOpen=(id)=>unlocked.includes(id);
 if(!isOpen(opts.car)) opts.car='revontuli';
 const save=()=>store.set('opts',opts);
 if(!window.THREE){ $('#duoBox').hidden=false; $('#duoBox').textContent='3D-kirjaston lataus epäonnistui. Tarkista verkkoyhteys ja avaa sivu uudelleen.'; }
-const renderer=new THREE.WebGLRenderer({canvas:$('#gl'),antialias:true,powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.6));
+const DPR=window.devicePixelRatio||1, renderer=new THREE.WebGLRenderer({canvas:$('#gl'),antialias:DPR<1.5,powerPreference:'high-performance'});
+let qRatio=Math.min(DPR,1.35), qMax=qRatio, qEma=1/60, qT=0, qGood=0; renderer.setPixelRatio(qRatio);
 const scene=new THREE.Scene(); scene.fog=new THREE.Fog('#c3d6dc',130,430);
 const camera=new THREE.PerspectiveCamera(62,1,.3,1500);
 const hemi=new THREE.HemisphereLight('#dbeaff','#5a5a34',.78); scene.add(hemi);
@@ -972,7 +984,7 @@ function ghostify(m){ m.traverse(o=>{ if(o.material){ const f=(x)=>{const c=x.cl
 function setModel(slot,spec,num,ghost){ const old={me:myCar,foe:foeCar,ghost:ghostCar}[slot]; if(old) scene.remove(old);
   const m=carModel(spec,num); if(ghost) ghostify(m); m.visible=false; scene.add(m); if(slot==='me') myCar=m; else if(slot==='foe') foeCar=m; else ghostCar=m; return m; }
 const cpuSpec=()=>carById(['haukka','revontuli','susi','karppa'][opts.level]||'revontuli');
-const RIVALS=['T. Laakso','S. Moreau','A. Lindqvist','J. Bauer','R. Costa'], RIVAL_F=[[1.18,1.22,1.27,1.32,1.38],[1.07,1.1,1.13,1.17,1.21],[1.0,1.03,1.05,1.08,1.11],[.95,.97,.99,1.01,1.04]]; // suhteessa vaikeimman tietokoneen aikaan
+const RIVALS=['T. Laakso','S. Moreau','A. Lindqvist','J. Bauer','R. Costa'], RIVAL_F=[[1.18,1.22,1.27,1.32,1.38],[1.103,1.137,1.177,1.217,1.267],[1.027,1.053,1.083,1.113,1.153],[.95,.97,.99,1.01,1.04]]; // suhteessa vaikeimman tietokoneen aikaan
 let rally=null;
 
 // ---------- tila ----------
@@ -1319,7 +1331,7 @@ function simulate(g,inp){
   }
 }
 function showJump(len,g){ const id='jump_'+STAGES[stageIdx].id, rec=store.get(id,0), isRec=len>rec&&len>10; if(isRec) store.set(id,len);
-  g.bestJump=Math.max(g.bestJump,len); const el=$('#jump'); el.firstElementChild.textContent=Math.round(len)+' m'; el.lastElementChild.textContent=isRec?'Radan hyppyennätys':'Hyppy'; el.hidden=false; el.style.animation='none'; void el.offsetWidth; el.style.animation=''; g.jumpT=3; }
+  g.bestJump=Math.max(g.bestJump,len); const el=$('#jump'); el.firstElementChild.textContent=Math.round(len)+' m'; el.lastElementChild.textContent=isRec?'Ennätys':'Hyppy'; el.hidden=false; el.style.animation='none'; void el.offsetWidth; el.style.animation=''; g.jumpT=3; }
 const slopeAt=(c)=>{ const p=track.pts, i=c.idx, a=p[Math.max(0,i-1)], b=p[Math.min(track.N-1,i+1)]; return -Math.atan((b.y-a.y)/(2*STEP))*Math.cos(c.h-p[i].h); };
 const groundAt=(c)=>track.project(c.x,c.z,c.idx).y;
 function chaseCam(g,dt){
@@ -1340,8 +1352,16 @@ function chaseCam(g,dt){
 }
 function frame(now){
   requestAnimationFrame(frame);
-  const dt=clamp((now-lastT)/1000,0,.25); lastT=now;
+  const raw=(now-lastT)/1000; 
+  // valikossa piirretään enintään 30 kuvaa sekunnissa tasaisesti; ajossa täysi nopeus
+  if(!G_&&raw<1/36&&world){ return; }
+  const dt=clamp(raw,0,.25); lastT=now;
   if(!world) return;
+  // automaattinen resoluutio: pudotetaan kun kuva pätkii, palautetaan kun on varaa
+  qEma+=(Math.min(raw,.2)-qEma)*.08; qT+=dt;
+  if(qT>1){ qT=0; const budget=G_?1/42:1/27;
+    if(qEma>budget&&qRatio>.6){ qRatio=Math.max(.6,qRatio*.84); renderer.setPixelRatio(qRatio); resize(); qGood=0; }
+    else if(qEma<budget*.62){ if(++qGood>=4&&qRatio<qMax){ qRatio=Math.min(qMax,qRatio*1.12); renderer.setPixelRatio(qRatio); resize(); qGood=0; } } else qGood=0; }
   const g=G_;
   if(!g){ // valikon taustalla lennetään reittiä pitkin, valittu auto pyörii oikealla
     menuS=(menuS+dt*7)%((track.N-50)*STEP); const i=Math.floor(menuS/STEP), t=menuS/STEP-i, a=track.pts[i], b=track.pts[i+1], c=track.pts[i+16], wide=camera.aspect>1.25;
@@ -1392,7 +1412,7 @@ if(!STAGES[opts.stage]) opts.stage=0;
 setModel('me',carById(opts.car),'7');
 opts.rally=Math.max(0,RALLIES.findIndex(r=>r.id===STAGES[opts.stage].rally));
 renderMenu(); loadStage(opts.stage); requestAnimationFrame(frame); initRoom();
-window.__ralli={get game(){return G_;}, get track(){return track;}, get rally(){return rally;}, unlocked:()=>unlocked, Sound, net, renderer};
+window.__ralli={get game(){return G_;}, get track(){return track;}, get rally(){return rally;}, unlocked:()=>unlocked, Sound, net, renderer, get ratio(){return qRatio;}};
 })();
 </script>
 <script>if("serviceWorker" in navigator&&location.protocol.startsWith("http")) addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
