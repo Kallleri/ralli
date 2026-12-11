@@ -654,7 +654,7 @@ function buildWorld(track){
     gr:[['w',0,0,1.3,.8,.05],...[0,2,4,6,8].map(i=>['gb',0,.4-.0444-i*.0889,1.3,.0889,.07]),['gb',-.428,.178,.444,.444,.09],['w',-.428,.178,.09,.444,.1],['w',-.428,.178,.444,.09,.1]],
     ke:[['k',0,.28,1.3,.24,.05],['w',0,.145,1.3,.03,.05],['kr',0,0,1.3,.26,.05],['w',0,-.145,1.3,.03,.05],['kg',0,-.28,1.3,.24,.05],['sh',0,0,.24,.46,.09],['w',0,0,.1,.3,.1]],
     wales:[['w',0,.2,1.3,.4,.05],['wg',0,-.2,1.3,.4,.05],['wd',0,0,.62,.3,.09],['wd',.3,.08,.3,.1,.09],['wd',-.2,-.02,.1,.28,.09]] };
-  function flag(b,x,y,z,h,kind){ const sx=Math.sin(h), cz=Math.cos(h), K=1.4; for(const [c,da,dy,wid,hei,th] of FLAG[kind]) b.add(box,x+sx*(.7+da*K),y+dy*K,z+cz*(.7+da*K),th,hei*K,wid*K,h,FC[c]); }
+  function flag(b,x,y,z,h,kind){ const sx=Math.sin(h), cz=Math.cos(h), K=1.4; for(const [c,da,dy,wid,hei,th] of FLAG[kind]) b.add(box,x+sx*(.7+da*K),y+(.4+dy-hei/2)*K,z+cz*(.7+da*K),th,hei*K,wid*K,h,FC[c]); }
   function crowd(i,side){ const p=P[i], rx=-Math.cos(p.h), rz=Math.sin(p.h);
     for(let n=0;n<16;n++){ const off=def.hw+4.5+(n%3)*1.1+R(), al=(R()-.5)*15, x=p.x+rx*off*side+Math.sin(p.h)*al, z=p.z+rz*off*side+Math.cos(p.h)*al;
       if(!clear(x,z,3)) continue; const b=batch(x,z), y=p.y-.4, c=[red,blue,yellow,white,dark][(R()*5)|0];
@@ -953,7 +953,7 @@ if(!isOpen(opts.car)) opts.car='revontuli';
 const save=()=>store.set('opts',opts);
 if(!window.THREE){ $('#duoBox').hidden=false; $('#duoBox').textContent='3D-kirjaston lataus epäonnistui. Tarkista verkkoyhteys ja avaa sivu uudelleen.'; }
 const DPR=window.devicePixelRatio||1, renderer=new THREE.WebGLRenderer({canvas:$('#gl'),antialias:DPR<1.5,powerPreference:'high-performance'});
-let qRatio=Math.min(DPR,1.35), qMax=qRatio, qEma=1/60, qT=0, qGood=0; renderer.setPixelRatio(qRatio);
+let qRatio=Math.min(DPR,1.35), curRatio=qRatio, qMax=qRatio, qEma=1/60, qT=0, qGood=0; renderer.setPixelRatio(qRatio);
 const scene=new THREE.Scene(); scene.fog=new THREE.Fog('#c3d6dc',130,430);
 const camera=new THREE.PerspectiveCamera(62,1,.3,1500);
 const hemi=new THREE.HemisphereLight('#dbeaff','#5a5a34',.78); scene.add(hemi);
@@ -1358,17 +1358,19 @@ function frame(now){
   const dt=clamp(raw,0,.25); lastT=now;
   if(!world) return;
   // automaattinen resoluutio: pudotetaan kun kuva pätkii, palautetaan kun on varaa
+  { const want=G_?qRatio:Math.min(qRatio,1); if(Math.abs(want-curRatio)>.01){ curRatio=want; renderer.setPixelRatio(want); resize(); } }
   qEma+=(Math.min(raw,.2)-qEma)*.08; qT+=dt;
   if(qT>1){ qT=0; const budget=G_?1/42:1/27;
-    if(qEma>budget&&qRatio>.6){ qRatio=Math.max(.6,qRatio*.84); renderer.setPixelRatio(qRatio); resize(); qGood=0; }
-    else if(qEma<budget*.62){ if(++qGood>=4&&qRatio<qMax){ qRatio=Math.min(qMax,qRatio*1.12); renderer.setPixelRatio(qRatio); resize(); qGood=0; } } else qGood=0; }
+    if(qEma>budget&&qRatio>.6){ qRatio=Math.max(.6,qRatio*.84); qGood=0; }
+    else if(qEma<budget*.62){ if(++qGood>=4&&qRatio<qMax){ qRatio=Math.min(qMax,qRatio*1.12); qGood=0; } } else qGood=0; }
   const g=G_;
   if(!g){ // valikon taustalla lennetään reittiä pitkin, valittu auto pyörii oikealla
     menuS=(menuS+dt*7)%((track.N-50)*STEP); const i=Math.floor(menuS/STEP), t=menuS/STEP-i, a=track.pts[i], b=track.pts[i+1], c=track.pts[i+16], wide=camera.aspect>1.25;
     camera.position.set(a.x+(b.x-a.x)*t, a.y+(b.y-a.y)*t+(wide?2.5:6), a.z+(b.z-a.z)*t);
     const lx=-Math.cos(a.h)*(wide?-20:0), lz=Math.sin(a.h)*(wide?-20:0); camera.lookAt(c.x+lx,c.y+(wide?1.4:2),c.z+lz); camera.fov=62; camera.updateProjectionMatrix();
-    if(myCar){ myCar.visible=wide; if(wide){ const q=track.pts[Math.min(track.N-1,i+6)], ox=-Math.cos(q.h)*3, oz=Math.sin(q.h)*3;
-        myCar.position.set(q.x+ox,q.y,q.z+oz); myCar.rotation.set(0,q.h+Math.PI*.78+Math.sin(now*.0006)*.55,0); } }
+    if(myCar){ myCar.visible=wide; if(wide){ const q0=track.pts[Math.min(track.N-1,i+6)], q1=track.pts[Math.min(track.N-1,i+7)], qh=q0.h+Math.atan2(Math.sin(q1.h-q0.h),Math.cos(q1.h-q0.h))*t,
+          qx=q0.x+(q1.x-q0.x)*t, qy=q0.y+(q1.y-q0.y)*t, qz=q0.z+(q1.z-q0.z)*t, ox=-Math.cos(qh)*3, oz=Math.sin(qh)*3;
+        myCar.position.set(qx+ox,qy,qz+oz); myCar.rotation.set(0,qh+Math.PI*.78+Math.sin(now*.0006)*.55,0); } }
   } else {
     const inp=readInput();
     if(!g.paused){
