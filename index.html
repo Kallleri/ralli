@@ -291,7 +291,7 @@ function buildTrack(def){
   const N=pts.length;
   for(let i=0;i<N;i++){
     const s=i*STEP, p=pts[i];
-    let y; if(def.prof){ const L=def.prof.h.length-1, u=Math.min(s/(finish*STEP),1)*L, i0=Math.min(Math.floor(u),L-1), f=u-i0; y=def.hill+def.prof.h[i0]*(1-f)+def.prof.h[i0+1]*f; }
+    let y; if(def.prof){ const L=def.prof.h.length-1, u=Math.max(0,Math.min((i-20)/(finish-20),1))*L, i0=Math.min(Math.floor(u),L-1), f=u-i0; y=def.hill+def.prof.h[i0]*(1-f)+def.prof.h[i0+1]*f; }
     else y=def.hill*(Math.sin(s*0.0085+def.seed)*.6+Math.sin(s*0.019+def.seed*2.3)*.28)+def.hill+(def.climb||0)*Math.min(s,finish*STEP);
     for(const j of jumps){ const d=(i-j.i)*STEP; // pitkä nousu, terävä harja, loiva alastulo
       if(d>-34&&d<=0){const t=(d+34)/34; y+=j.H*t*t*(1.6-.6*t);} else if(d>0&&d<16){const t=d/16; y+=j.H*(1-t*(2-t)*.9-t*.1);} }
@@ -705,7 +705,7 @@ function buildWorld(track){
     if(TH.sheep&&R()<.05){ const side=R()<.5?-1:1, off=def.hw+4+R()*20, x=p.x+rx*off*side, z=p.z+rz*off*side; if(clear(x,z,3)){ const y=track.terrain(x,z); for(let k=0;k<3;k++){ batch(x,z).add(ball,x+k*1.3,y+.5,z+(R()-.5)*2,.5,.35,.34,R()*6,white); } } } }
   // oikeasta kartasta: liikenneympyrät ympyröinä ja rakennukset omilla paikoillaan
   if(def.env){ const E=def.env, L=track.finish, C2=(h)=>new THREE.Color(h);
-    const at=(f,o)=>{ const p=P[Math.max(0,Math.min(track.N-1,Math.round(f*L)))]; return {p,x:p.x+(-Math.cos(p.h))*o,z:p.z+Math.sin(p.h)*o}; };
+    const at=(f,o)=>{ const p=P[Math.max(0,Math.min(track.N-1,Math.round(track.start+f*(L-track.start))))]; return {p,x:p.x+(-Math.cos(p.h))*o,z:p.z+Math.sin(p.h)*o}; };
     const ringC=C2('#4a4d52'), curbC=C2('#bdb9aa'), islC=C2('#5f8d3a');
     for(const q of E.rb||[]){ const c=at(q.s,q.o), b=batch(c.x,c.z), y=c.p.y;
       b.add(disc,c.x,y-.52,c.z,q.r+3.4,.46,q.r+3.4,0,ringC); b.add(disc,c.x,y-.5,c.z,q.r-2.1,.57,q.r-2.1,0,curbC); b.add(disc,c.x,y-.5,c.z,q.r-2.7,.64,q.r-2.7,0,islC);
@@ -715,7 +715,7 @@ function buildWorld(track){
     const wallC=[C2('#b8452f'),C2('#d9c27a'),C2('#e6e2d3'),C2('#8f9ca8'),C2('#8b5a3c'),C2('#c9b99a')], flatC=[C2('#d8d4c6'),C2('#b9b2a2'),C2('#9a9890')];
     (E.b||[]).forEach((q,j)=>{ const c=at(q.s,q.o), ry=c.p.h+q.a, sx=Math.sin(ry), cz=Math.cos(ry);
       // koko pohjan on pysyttävä tien ulkopuolella: tarkistetaan reunat ja keskipisteet
-      let onRoad=false; for(const [u,v] of [[0,0],[-1,-1],[1,-1],[-1,1],[1,1],[0,-1],[0,1],[-1,0],[1,0]]){ const lx=u*q.w*.5, lz=v*q.d*.5, px=c.x+lx*cz+lz*sx, pz=c.z-lx*sx+lz*cz, n=track.nearest(px,pz,2); if(n.i>=0&&n.d<def.hw+1.4){ onRoad=true; break; } } if(onRoad) return;
+      let onRoad=false; const gu=Math.max(2,Math.ceil(q.w/4)), gv=Math.max(2,Math.ceil(q.d/4)); for(let a=0;a<=gu&&!onRoad;a++)for(let b2=0;b2<=gv;b2++){ const lx=(a/gu-.5)*q.w, lz=(b2/gv-.5)*q.d, px=c.x+lx*cz+lz*sx, pz=c.z-lx*sx+lz*cz, n=track.nearest(px,pz,3); if(n.i>=0&&n.d<def.hw+1.8){ onRoad=true; break; } } if(onRoad) return;
       const y=track.terrain(c.x,c.z)-.25, b=batch(c.x,c.z), big=q.w*q.d>650||(q.l||1)>=3||/^(apartments|commercial|industrial|retail|school|warehouse|public|civic|hospital)$/.test(q.t||''), hgt=big?(q.l?Math.min(q.l,6)*3:6.5):3.4;
       if(big){ b.add(box,c.x,y,c.z,q.w,hgt,q.d,ry,flatC[j%3]); b.add(box,c.x,y+hgt,c.z,q.w+.3,.35,q.d+.3,ry,dark); }
       else { const wc=wallC[j%wallC.length]; b.add(box,c.x,y,c.z,q.w,hgt,q.d,ry,wc); const rh=Math.min(2.4,Math.max(1.2,q.w*.2)); b.add(roof,c.x,y+hgt+rh*.33,c.z,q.d+.7,rh/1.5,q.w*.64,ry+Math.PI/2,TH.snow?snowW:roofC[(j*7)%4]); }
@@ -1514,7 +1514,7 @@ if(!STAGES[opts.stage]) opts.stage=0;
 setModel('me',carById(opts.car),'7');
 opts.rally=Math.max(0,RALLIES.findIndex(r=>r.id===STAGES[opts.stage].rally));
 renderMenu(); loadStage(opts.stage); requestAnimationFrame(frame); initRoom();
-window.__ralli={get game(){return G_;}, get track(){return track;}, get rally(){return rally;}, unlocked:()=>unlocked, Sound, net, renderer, get ratio(){return qRatio;}};
+window.__ralli={scene, get camera(){return camera;}, get game(){return G_;}, get track(){return track;}, get rally(){return rally;}, unlocked:()=>unlocked, Sound, net, renderer, get ratio(){return qRatio;}};
 })();
 </script>
 <script>if("serviceWorker" in navigator&&location.protocol.startsWith("http")) addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
