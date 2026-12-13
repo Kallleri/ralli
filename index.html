@@ -713,10 +713,12 @@ function buildWorld(track){
       solid(c.x,c.z,Math.max(3,q.r-3.4)); }
     const roofC=[C2('#44474b'),C2('#6b3b2a'),C2('#7a2f26'),C2('#575c62')];
     const wallC=[C2('#b8452f'),C2('#d9c27a'),C2('#e6e2d3'),C2('#8f9ca8'),C2('#8b5a3c'),C2('#c9b99a')], flatC=[C2('#d8d4c6'),C2('#b9b2a2'),C2('#9a9890')];
-    (E.b||[]).forEach((q,j)=>{ const c=at(q.s,q.o), n=track.nearest(c.x,c.z,2); if(n.i>=0&&n.d<def.hw+1.2+q.w*.5) return;
-      const y=track.terrain(c.x,c.z)-.25, b=batch(c.x,c.z), ry=c.p.h+q.a, sx=Math.sin(ry), cz=Math.cos(ry), big=q.w*q.d>650||(q.l||1)>=3||/^(apartments|commercial|industrial|retail|school|warehouse|public|civic|hospital)$/.test(q.t||''), hgt=big?(q.l?Math.min(q.l,6)*3:6.5):3.4;
+    (E.b||[]).forEach((q,j)=>{ const c=at(q.s,q.o), ry=c.p.h+q.a, sx=Math.sin(ry), cz=Math.cos(ry);
+      // koko pohjan on pysyttävä tien ulkopuolella: tarkistetaan reunat ja keskipisteet
+      let onRoad=false; for(const [u,v] of [[0,0],[-1,-1],[1,-1],[-1,1],[1,1],[0,-1],[0,1],[-1,0],[1,0]]){ const lx=u*q.w*.5, lz=v*q.d*.5, px=c.x+lx*cz+lz*sx, pz=c.z-lx*sx+lz*cz, n=track.nearest(px,pz,2); if(n.i>=0&&n.d<def.hw+1.4){ onRoad=true; break; } } if(onRoad) return;
+      const y=track.terrain(c.x,c.z)-.25, b=batch(c.x,c.z), big=q.w*q.d>650||(q.l||1)>=3||/^(apartments|commercial|industrial|retail|school|warehouse|public|civic|hospital)$/.test(q.t||''), hgt=big?(q.l?Math.min(q.l,6)*3:6.5):3.4;
       if(big){ b.add(box,c.x,y,c.z,q.w,hgt,q.d,ry,flatC[j%3]); b.add(box,c.x,y+hgt,c.z,q.w+.3,.35,q.d+.3,ry,dark); }
-      else { const wc=wallC[j%wallC.length]; b.add(box,c.x,y,c.z,q.w,hgt,q.d,ry,wc); const rh=Math.min(2.2,Math.max(1.1,q.w*.17)); b.add(roof,c.x,y+hgt*1.25,c.z,q.w*.62,rh,q.d+.8,ry,TH.snow?snowW:roofC[(j*7)%4]); }
+      else { const wc=wallC[j%wallC.length]; b.add(box,c.x,y,c.z,q.w,hgt,q.d,ry,wc); const rh=Math.min(2.4,Math.max(1.2,q.w*.2)); b.add(roof,c.x,y+hgt+rh*.33,c.z,q.d+.7,rh/1.5,q.w*.64,ry+Math.PI/2,TH.snow?snowW:roofC[(j*7)%4]); }
       const m=Math.max(1,Math.round(q.d/Math.max(4,q.w))); for(let k=0;k<m;k++){ const t=(k-(m-1)/2)*q.d/m; solid(c.x+sx*t,c.z+cz*t,Math.max(2.2,q.w*.5)); } }); }
   // yleisö, paalit, mutkamerkit
   // liput: Suomen lippu aina, sekaan kyseisen maan liput
