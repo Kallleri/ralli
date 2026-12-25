@@ -86,8 +86,10 @@ h1 span{display:block;color:var(--flag);}
 table{border-collapse:collapse;font:700 22px var(--disp);font-variant-numeric:tabular-nums;}
 @media (max-height:520px){ table{font-size:17px;} #panel>div{padding:10px 16px;gap:6px;} #panel h2{font-size:26px;} #panel{padding:8px;} }
 td{padding:2px 10px 2px 0;} td:last-child{text-align:right;padding-right:0;}
+#vig{position:fixed;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse at 50% 56%,rgba(0,0,0,0) 52%,rgba(8,10,14,.34) 100%);opacity:.6}
 </style>
 <canvas id="gl"></canvas>
+<div id="vig"></div>
 <div id="hud" class="safe" hidden>
   <div id="timebox"><div id="time">0:00.00</div><div id="delta"></div></div>
   <div id="dmg" hidden><div><i></i><span>Moottori</span></div><div><i></i><span>Ohjaus</span></div><div><i></i><span>Jarrut</span></div><div><i></i><span>Jousitus</span></div></div>
@@ -112,7 +114,7 @@ td{padding:2px 10px 2px 0;} td:last-child{text-align:right;padding-right:0;}
   <div id="duoDiag" class="note" hidden style="font-size:11px;opacity:.65;margin-top:-4px;white-space:pre-wrap;word-break:break-word"></div>
   <button class="big" id="go">Lähtöviivalle</button>
   <div><div class="lbl">Asetukset</div><div class="row">
-    <button class="opt" id="oDmg"></button><button class="opt" id="oGas"></button><button class="opt" id="oSteer"></button><button class="opt" id="oSound"></button><button class="opt" id="oVoice"></button></div></div>
+    <button class="opt" id="oDmg"></button><button class="opt" id="oGfx"></button><button class="opt" id="oGas"></button><button class="opt" id="oSteer"></button><button class="opt" id="oSound"></button><button class="opt" id="oVoice"></button></div></div>
   <div class="help">Paras pelata puhelin vaakatasossa. Tietokoneella: nuolinäppäimet, välilyönti on käsijarru, R palauttaa tielle ja C vaihtaa kameran.</div>
 </div></div>
 <div id="panel" hidden><div></div></div>
@@ -163,6 +165,9 @@ const RALLIES=[
  {id:'portugal', name:'Portugali', sub:'Graniitti, eukalyptus ja nopeat hyppyrit', prize:'stratto'},
  {id:'uusiseelanti', name:'Uusi-Seelanti', sub:'Vihreät rinteet, meri ja lampaat', prize:'seliika'},
  // piilotettu ralli: näkyy vasta, kun palkintopallilla ajetaan rallin palkkioautolla siinä rallissa, joka auton avasi (ja vain jos kokeita on)
+ {id:'australia', name:'Australia', sub:'Punainen sora ja eukalyptusmetsä', prize:'evo'},
+ {id:'argentiina', name:'Argentiina', sub:'Kuivat sierrat ja kivinen sora', prize:'metru'},
+ {id:'korsika', name:'Korsika', sub:'Mutkainen rannikkoasfaltti', prize:'alppi'},
  {id:'salaiset', name:'Salaiset pikataipaleet', sub:'Lyhyitä pikataipaleita oikeilla teillä', prize:null, hidden:true}
 ];
 const STAGES=[
@@ -264,6 +269,42 @@ const STAGES=[
   seg:genSeg(95,{len:1800,r:[26,75],ang:[40,100],straight:[30,90],hair:.08,jumps:1})},
  {id:'raglan', rally:'uusiseelanti', theme:'nz', surface:'gravel', name:'Raglan Sheepfarm', sub:'Lampaita ja pellonreunoja', hw:4.3, hill:8, relief:1.2, forest:.12, seed:96,
   seg:genSeg(96,{len:2200,r:[40,110],ang:[30,85],straight:[50,130],jumps:2})},
+ {id:'wedding', rally:'australia', theme:'aus', surface:'gravel', name:'Wedding Bells', sub:'Nopea ja leveä eukalyptustie', hw:4.5, hill:6, relief:1.2, forest:0.9, seed:101,
+  seg:genSeg(101,{len:2400,r:[45,130],ang:[25,75],straight:[70,170],jumps:2})},
+ {id:'pinecreek', rally:'australia', theme:'aus', surface:'gravel', name:'Pine Creek', sub:'Kapea ja kumpuileva männikkö', hw:4.0, hill:7, relief:1.4, forest:1, seed:102,
+  seg:genSeg(102,{len:2000,r:[30,90],ang:[35,95],straight:[40,110],jumps:2})},
+ {id:'urunga', rally:'australia', theme:'aus', surface:'gravel', name:'Urunga Forest', sub:'Pitkä ja nopea metsätie', hw:4.6, hill:6, relief:1.1, forest:0.9, seed:103,
+  seg:genSeg(103,{len:2700,r:[55,150],ang:[20,65],straight:[90,210],jumps:3})},
+ {id:'bucca', rally:'australia', theme:'aus', surface:'gravel', name:'Bucca', sub:'Tekninen ja pölyinen', hw:3.9, hill:8, relief:1.5, forest:1, seed:104,
+  seg:genSeg(104,{len:1900,r:[28,80],ang:[40,100],straight:[30,100],hair:.08,jumps:1})},
+ {id:'coramba', rally:'australia', theme:'aus', surface:'gravel', name:'Coramba', sub:'Harjanteita ja hyppyjä', hw:4.3, hill:9, relief:1.8, forest:0.8, seed:105,
+  seg:genSeg(105,{len:2300,r:[38,110],ang:[28,85],straight:[50,140],jumps:3})},
+ {id:'raleigh', rally:'australia', theme:'aus', surface:'gravel', name:'Raleigh', sub:'Nopea pätkä kilpa-alueelle', hw:4.5, hill:5, relief:1.0, forest:0.7, seed:106,
+  seg:genSeg(106,{len:1700,r:[50,140],ang:[20,60],straight:[70,170],jumps:1})},
+ {id:'candonga', rally:'argentiina', theme:'arg', surface:'gravel', name:'Candonga', sub:'Kapea vuoristotie kallioseinämien välissä', hw:3.9, hill:11, relief:2.6, forest:0.15, seed:111,
+  seg:genSeg(111,{len:2200,r:[32,95],ang:[35,95],straight:[40,120],jumps:2})},
+ {id:'minaclavero', rally:'argentiina', theme:'arg', surface:'gravel', name:'Mina Clavero', sub:'Joen yli ja ylös kallioille', hw:4.2, hill:10, relief:2.4, forest:0.15, seed:112,
+  seg:genSeg(112,{len:2500,r:[40,115],ang:[28,85],straight:[50,150],jumps:2})},
+ {id:'giulio', rally:'argentiina', theme:'arg', surface:'gravel', name:'Giulio Cesare', sub:'Leveä ja nopea sora', hw:4.7, hill:8, relief:1.9, forest:0.1, seed:113,
+  seg:genSeg(113,{len:2800,r:[60,160],ang:[20,60],straight:[90,220],jumps:3})},
+ {id:'copina', rally:'argentiina', theme:'arg', surface:'gravel', name:'Copina', sub:'Mutkainen nousu rinteelle', hw:3.8, hill:12, relief:2.8, forest:0.2, seed:114,
+  seg:genSeg(114,{len:2000,r:[26,75],ang:[40,105],straight:[30,90],hair:.1,jumps:1})},
+ {id:'elcondor', rally:'argentiina', theme:'arg', surface:'gravel', name:'El Cóndor', sub:'Korkealla, laajat näkymät', hw:4.3, hill:11, relief:2.5, forest:0.1, seed:115,
+  seg:genSeg(115,{len:2300,r:[45,120],ang:[25,80],straight:[60,160],jumps:2})},
+ {id:'bajadas', rally:'argentiina', theme:'arg', surface:'gravel', name:'Las Bajadas', sub:'Nopea laskeutuminen laaksoon', hw:4.4, hill:9, relief:2.2, forest:0.12, seed:116,
+  seg:genSeg(116,{len:2100,r:[50,130],ang:[25,70],straight:[70,180],jumps:2})},
+ {id:'antisanti', rally:'korsika', theme:'korsika', surface:'asphalt', name:'Antisanti', sub:'Kapea ja nopea rinneasfaltti', hw:4.1, hill:5, relief:2.0, forest:0.5, seed:121,
+  seg:genSeg(121,{len:2300,r:[34,100],ang:[30,90],straight:[40,130]})},
+ {id:'sorbo', rally:'korsika', theme:'korsika', surface:'asphalt', name:'Sorbo-Ocagnano', sub:'Ylämaan serpentiinit', hw:3.8, hill:6, relief:2.4, forest:0.5, seed:122,
+  seg:genSeg(122,{len:2000,r:[24,70],ang:[40,100],straight:[30,90],hair:.15})},
+ {id:'calvi', rally:'korsika', theme:'korsika', surface:'asphalt', name:'Calvi', sub:'Rannikon kallionkaide', hw:4.2, hill:4, relief:2.0, forest:0.35, lake:true, seed:123,
+  seg:genSeg(123,{len:2400,r:[40,115],ang:[25,80],straight:[50,150]})},
+ {id:'sartene', rally:'korsika', theme:'korsika', surface:'asphalt', name:'Sartène', sub:'Kiemurtelevaa vuoristotietä', hw:3.8, hill:6, relief:2.4, forest:0.5, seed:124,
+  seg:genSeg(124,{len:1900,r:[26,75],ang:[40,105],straight:[30,90],hair:.12})},
+ {id:'zonza', rally:'korsika', theme:'korsika', surface:'asphalt', name:'Zonza', sub:'Nopea ja kapea metsäasfaltti', hw:4.2, hill:5, relief:2.0, forest:0.7, seed:125,
+  seg:genSeg(125,{len:2600,r:[45,125],ang:[25,70],straight:[60,170]})},
+ {id:'pontel', rally:'korsika', theme:'korsika', surface:'asphalt', name:'Ponte Leccia', sub:'Mutkainen laaksotie', hw:4.0, hill:5, relief:2.0, forest:0.55, seed:126,
+  seg:genSeg(126,{len:2100,r:[30,90],ang:[35,95],straight:[40,110],hair:.08})},
  // Salaiset pikataipaleet 1: oikea reitti OpenStreetMapista (© OpenStreetMap contributors, ODbL): Palokan koulukeskus - Lukutie - Koivutie - Ritopohjantie - Ritoniementie - Ukonmutka - Pohjanniementie - Kiertotie - Oskarintie - Tulolantie - Ritoniemen uimaranta. Korkeus arvioitu.
  {id:'palokka', rally:'salaiset', theme:'suomi', surface:'asphalt', name:'Palokka – Ritoniemi', sub:'Palokan koulukeskukselta Ritoniemen uimarannalle · reitti © OpenStreetMap contributors, korkeus Terrarium/Mapzen', hw:3.5, hill:3, relief:.8, forest:.1, lake:true, asphaltUntil:1, seed:101, noteMin:28, env:{"rb":[{"s":0.1129,"o":-11.3,"r":11.5},{"s":0.154,"o":-12.1,"r":12.2},{"s":0.2049,"o":-12.3,"r":12.5},{"s":0.3823,"o":-10.3,"r":10.5}],"b":[{"s":0.2318,"o":-69.8,"w":74.7,"d":108.9,"a":-0.164,"t":"hospital"},{"s":0.1817,"o":89.9,"w":47.7,"d":49.8,"a":-1.365,"t":"commercial"},{"s":0.1742,"o":-73.2,"w":53.5,"d":61.1,"a":-1.503,"t":"yes"},{"s":0.1727,"o":-67.2,"w":6.1,"d":18.1,"a":0.03,"t":"roof"},{"s":0.0397,"o":44.6,"w":63.2,"d":159.6,"a":0.119,"t":"yes"},{"s":0.276,"o":-67.6,"w":61.3,"d":71.9,"a":-0.017,"t":"yes"},{"s":0.1263,"o":-64.6,"w":12,"d":19.6,"a":-1.326,"t":"house"},{"s":0.1451,"o":-70.1,"w":17.6,"d":19,"a":-1.508,"t":"house"},{"s":0.1428,"o":-104.4,"w":9.1,"d":39.7,"a":0.063,"t":"house"},{"s":0.1136,"o":-60.8,"w":12.1,"d":41.5,"a":-0.173,"t":"house"},{"s":0.1136,"o":-98.4,"w":15,"d":44,"a":-0.225,"t":"terrace"},{"s":0.3697,"o":-57.3,"w":30.8,"d":57.4,"a":1.174,"t":"yes"},{"s":0.2438,"o":72.5,"w":20.7,"d":25.6,"a":-0.152,"t":"apartments"},{"s":0.2656,"o":67.7,"w":24.3,"d":30.7,"a":0.351,"t":"apartments"},{"s":0.157,"o":98.1,"w":37.3,"d":39.7,"a":-1.474,"l":1,"t":"commercial"},{"s":0.2206,"o":80.8,"w":21.5,"d":25.2,"a":-0.216,"t":"apartments"},{"s":0.2895,"o":52.3,"w":24.2,"d":27.6,"a":-0.012,"t":"apartments"},{"s":0.0695,"o":35.1,"w":24,"d":31.9,"a":0.595,"t":"yes"},{"s":0.0689,"o":93.2,"w":12.8,"d":34.6,"a":1.021,"t":"apartments"},{"s":0.3112,"o":91.5,"w":15.1,"d":48.6,"a":0.445,"t":"terrace"},{"s":0,"o":-25.1,"w":11.6,"d":48.7,"a":-0.178,"t":"apartments"},{"s":0.0255,"o":-82.4,"w":10.5,"d":31.9,"a":-1.434,"t":"farm_auxiliary"},{"s":0.0112,"o":-80.5,"w":7.8,"d":16.8,"a":-1.487,"t":"yes"},{"s":0.2064,"o":93.9,"w":18.7,"d":31.7,"a":0.206,"t":"apartments"},{"s":0.2835,"o":101.6,"w":11.5,"d":31.4,"a":0.245,"t":"terrace"},{"s":0,"o":-74.5,"w":11.2,"d":47,"a":1.393,"t":"apartments"},{"s":0.2685,"o":109.8,"w":12.1,"d":12.4,"a":0.246,"t":"garage"},{"s":0.2169,"o":49.5,"w":25,"d":28.3,"a":-1.445,"t":"carport"},{"s":0.312,"o":65.3,"w":7.3,"d":16.6,"a":-1.021,"t":"carport"},{"s":0.2753,"o":103.6,"w":5.7,"d":9.1,"a":0.245,"t":"garage"},{"s":0.2476,"o":43.9,"w":10.7,"d":25.1,"a":-1.566,"t":"carport"},{"s":0.2828,"o":24,"w":7.8,"d":36.9,"a":-0.122,"t":"carport"},{"s":0.2603,"o":40.1,"w":6.9,"d":21.5,"a":-1.562,"t":"carport"},{"s":0.3045,"o":81.9,"w":6.1,"d":9.8,"a":0.363,"t":"shed"},{"s":0.3569,"o":-90.3,"w":22.4,"d":37.5,"a":0.446,"t":"yes"},{"s":0.4766,"o":-95.5,"w":7.1,"d":16.1,"a":-0.828,"t":"house"},{"s":0.4384,"o":-75.3,"w":12.9,"d":13.5,"a":0.257,"t":"house"},{"s":0.407,"o":-100.8,"w":13.2,"d":20.6,"a":0.206,"t":"house"},{"s":0.4759,"o":-73.7,"w":13.7,"d":15.5,"a":0.621,"t":"house"},{"s":0.401,"o":-49.1,"w":8.5,"d":10.9,"a":0.395,"t":"yes"},{"s":0.4564,"o":-88.6,"w":9.5,"d":20.7,"a":0.183,"t":"house"},{"s":0.4751,"o":-99.7,"w":11.4,"d":21.1,"a":0.546,"t":"house"},{"s":0.4772,"o":-25.5,"w":11.6,"d":16.6,"a":1.045,"t":"house"},{"s":0.4504,"o":-85.1,"w":13.8,"d":15.2,"a":0.183,"t":"house"},{"s":0.4122,"o":-63.2,"w":13.9,"d":18.9,"a":0.258,"t":"house"},{"s":0.4287,"o":-69.7,"w":13.1,"d":14.1,"a":-1.367,"t":"house"},{"s":0.4032,"o":-41.6,"w":9.5,"d":20.8,"a":0.131,"t":"house"},{"s":0.4766,"o":-50.1,"w":15.4,"d":16.9,"a":0.638,"t":"house"},{"s":0.4772,"o":-100.3,"w":11.2,"d":12.8,"a":1.15,"t":"house"},{"s":0.4257,"o":-48.7,"w":6.7,"d":9.6,"a":-1.271,"t":"yes"},{"s":0.4772,"o":-101.5,"w":10.1,"d":13.2,"a":1.098,"t":"yes"},{"s":0.4772,"o":-67.4,"w":13.3,"d":18.5,"a":1.045,"t":"yes"},{"s":0.5139,"o":-83.4,"w":17.4,"d":50.6,"a":1.278,"t":"yes"},{"s":0.4914,"o":-24.5,"w":9.8,"d":21.6,"a":-0.026,"t":"yes"},{"s":0.5079,"o":-23.7,"w":16.6,"d":18.9,"a":1.319,"t":"yes"},{"s":0.5251,"o":-28.9,"w":23.4,"d":25.7,"a":-0.237,"t":"yes"},{"s":0.5229,"o":-55.4,"w":9.4,"d":17.7,"a":1.333,"t":"yes"},{"s":0.5319,"o":-55.9,"w":13,"d":21.1,"a":1.328,"t":"yes"},{"s":0.5356,"o":-82.1,"w":11.8,"d":21.1,"a":1.304,"t":"yes"},{"s":0.5266,"o":-89.3,"w":10.3,"d":19.7,"a":1.333,"t":"yes"},{"s":0.5424,"o":-20.1,"w":10.1,"d":15.6,"a":-0.012,"t":"yes"},{"s":0.5544,"o":-47.3,"w":15.7,"d":22,"a":1.114,"t":"yes"},{"s":0.5506,"o":-27.1,"w":17.5,"d":19,"a":1.375,"t":"yes"},{"s":0.5446,"o":-60,"w":11.8,"d":21.6,"a":1.375,"t":"yes"},{"s":0.5469,"o":-81.6,"w":12.7,"d":20.3,"a":1.323,"t":"yes"},{"s":0.5618,"o":-91.9,"w":6,"d":7.6,"a":1.388,"t":"yes"},{"s":0.5574,"o":-99.8,"w":13,"d":16.2,"a":1.384,"t":"yes"},{"s":0.5506,"o":-105.4,"w":14.7,"d":19.1,"a":-0.248,"t":"yes"},{"s":0.5566,"o":-77.6,"w":12.7,"d":22.2,"a":1.42,"t":"yes"},{"s":0.5858,"o":-16.7,"w":10.7,"d":15.2,"a":0.066,"t":"yes"},{"s":0.5738,"o":-22.9,"w":16.3,"d":25.1,"a":0.079,"t":"yes"},{"s":0.5738,"o":-75.4,"w":17.5,"d":25.1,"a":-0.078,"t":"yes"},{"s":0.603,"o":-73.2,"w":13.6,"d":20.8,"a":0.857,"t":"yes"},{"s":0.7294,"o":-70.5,"w":12.4,"d":21,"a":1.464,"t":"yes"},{"s":0.7309,"o":-95,"w":10,"d":11.6,"a":-1.326,"t":"yes"},{"s":0.7309,"o":-70.9,"w":15.6,"d":20.1,"a":-1.326,"t":"yes"},{"s":0.7316,"o":-82.5,"w":7.8,"d":19.2,"a":-1.158,"t":"yes"},{"s":0.7353,"o":-108.8,"w":15.1,"d":41.3,"a":-0.961,"t":"yes"},{"s":0.7398,"o":-73.6,"w":13.4,"d":50.9,"a":0.582,"t":"yes"},{"s":0.7316,"o":-27.6,"w":9.7,"d":19.9,"a":-1.21,"t":"yes"},{"s":0.7286,"o":-34.2,"w":9.7,"d":20.8,"a":-0.327,"t":"yes"},{"s":0.606,"o":-32,"w":12.2,"d":16,"a":1.13,"t":"yes"},{"s":0.6815,"o":-9.7,"w":17.5,"d":19.3,"a":-0.448,"t":"yes"},{"s":0.6695,"o":0.1,"w":9.8,"d":10.3,"a":-0.448,"t":"yes"},{"s":0.6494,"o":-18.6,"w":16.4,"d":18.4,"a":1.551,"t":"yes"},{"s":0.6382,"o":-19.7,"w":18.7,"d":18.7,"a":1.551,"t":"yes"},{"s":0.6284,"o":-24,"w":15.7,"d":18.2,"a":1.551,"t":"yes"},{"s":0.7077,"o":-16.9,"w":11.2,"d":19.2,"a":1.57,"t":"yes"},{"s":0.6509,"o":62.5,"w":16.3,"d":38.7,"a":1.551,"t":"yes"},{"s":0.6374,"o":65,"w":11.2,"d":20.6,"a":1.551,"t":"yes"},{"s":0.6344,"o":50.7,"w":7.4,"d":9.6,"a":-0.02,"t":"yes"},{"s":0.6284,"o":50.1,"w":10.1,"d":12.8,"a":1.551,"t":"yes"},{"s":0.6404,"o":18.4,"w":16.9,"d":18.9,"a":1.551,"t":"yes"},{"s":0.6299,"o":17.8,"w":17.6,"d":19,"a":1.551,"t":"yes"},{"s":0.6202,"o":17.7,"w":19.8,"d":21,"a":-0.02,"t":"yes"},{"s":0.6038,"o":20,"w":15.8,"d":21,"a":0.752,"t":"yes"},{"s":0.5948,"o":47.6,"w":17.6,"d":23.3,"a":0.867,"t":"yes"},{"s":0.5903,"o":13.8,"w":14,"d":29.3,"a":0.013,"t":"yes"},{"s":0.5933,"o":37.7,"w":14.5,"d":21.7,"a":1.029,"t":"yes"},{"s":0.6412,"o":109.2,"w":16.9,"d":19.3,"a":-0.02,"t":"yes"},{"s":0.6314,"o":109.5,"w":11.1,"d":18.2,"a":0.033,"t":"yes"},{"s":0.594,"o":105.9,"w":13.6,"d":15,"a":-0.493,"t":"yes"},{"s":0.594,"o":86.2,"w":11.4,"d":20.2,"a":-0.493,"t":"yes"},{"s":0.5903,"o":88.3,"w":17.7,"d":22.1,"a":-0.144,"t":"yes"},{"s":0.5738,"o":92.5,"w":18.2,"d":27.8,"a":0.079,"t":"yes"},{"s":0.5716,"o":55.9,"w":15.8,"d":16.3,"a":-1.492,"t":"yes"},{"s":0.5753,"o":21.3,"w":12.1,"d":17.5,"a":-1.544,"t":"yes"},{"s":0.5581,"o":19.9,"w":13.9,"d":17.5,"a":0.027,"t":"yes"},{"s":0.5499,"o":22.6,"w":16.6,"d":17.5,"a":1.532,"t":"yes"},{"s":0.5484,"o":60.4,"w":11.8,"d":11.8,"a":0.014,"t":"yes"},{"s":0.5484,"o":95.9,"w":12.1,"d":13.1,"a":1.532,"t":"house"},{"s":0.5341,"o":24,"w":11.3,"d":20.2,"a":-0.108,"t":"yes"},{"s":0.5334,"o":71.8,"w":12.9,"d":15.5,"a":1.47,"t":"yes"},{"s":0.5326,"o":97.9,"w":18.1,"d":20.2,"a":1.53,"t":"yes"},{"s":0.4997,"o":24.7,"w":17.1,"d":19.1,"a":1.554,"t":"yes"},{"s":0.4997,"o":50,"w":13,"d":17.9,"a":1.554,"t":"yes"},{"s":0.5004,"o":93,"w":20.3,"d":23.7,"a":1.554,"t":"yes"},{"s":0.4869,"o":21.9,"w":12.7,"d":22,"a":1.178,"t":"yes"},{"s":0.4571,"o":60.2,"w":11.9,"d":19.5,"a":0.602,"t":"yes"},{"s":0.4496,"o":29.9,"w":13.5,"d":16.8,"a":-0.078,"t":"detached"},{"s":0.4354,"o":28.6,"w":13.4,"d":16.9,"a":-0.005,"t":"detached"},{"s":0.4197,"o":27.9,"w":8.7,"d":15.7,"a":-0.047,"t":"detached"},{"s":0.4354,"o":84.8,"w":4.8,"d":6.9,"a":0.361,"t":"yes"},{"s":0.4437,"o":81.3,"w":8.4,"d":9.9,"a":0.361,"t":"yes"},{"s":0.4197,"o":94.2,"w":18.2,"d":30.4,"a":1.21,"t":"yes"},{"s":0.4107,"o":88.9,"w":12.1,"d":23.2,"a":-0.266,"t":"yes"},{"s":0.3853,"o":103.9,"w":13.9,"d":18.3,"a":-0.272,"t":"yes"},{"s":0.386,"o":67,"w":16.1,"d":23.3,"a":-0.533,"t":"yes"},{"s":0.9133,"o":-54.2,"w":14.3,"d":21.6,"a":0.42,"t":"yes"},{"s":0.9238,"o":-57.4,"w":11.9,"d":15.3,"a":0.472,"t":"yes"},{"s":0.923,"o":-73.8,"w":5.8,"d":8.6,"a":-1.099,"t":"yes"},{"s":0.929,"o":-75.9,"w":11,"d":14,"a":0.524,"t":"yes"},{"s":0.9395,"o":-40.1,"w":11.1,"d":12.6,"a":0.124,"t":"yes"},{"s":0.947,"o":-44.1,"w":16.8,"d":18.6,"a":0.135,"t":"yes"},{"s":0.686,"o":42.1,"w":14.5,"d":41.4,"a":0.83,"t":"terrace"},{"s":0.683,"o":74,"w":14.5,"d":17.9,"a":-0.396,"t":"terrace"},{"s":0.677,"o":21.5,"w":10.6,"d":15.5,"a":1.123,"t":"yes"},{"s":0.6867,"o":24.6,"w":5.4,"d":14.3,"a":-0.997,"t":"carport"},{"s":0.689,"o":21.8,"w":5.9,"d":16.3,"a":1.57,"t":"carport"},{"s":0.7376,"o":13.9,"w":6.2,"d":19.6,"a":0.529,"t":"carport"},{"s":0.7039,"o":18.6,"w":14.2,"d":44.8,"a":-0.001,"t":"terrace"},{"s":0.6979,"o":-18.7,"w":18.7,"d":19.4,"a":-0.001,"t":"yes"},{"s":0.671,"o":61.7,"w":16.8,"d":19.9,"a":-1.024,"t":"yes"},{"s":0.665,"o":41.8,"w":19.5,"d":20.6,"a":0.547,"t":"yes"},{"s":0.6703,"o":84.5,"w":9.5,"d":10,"a":1.175,"t":"garage"},{"s":0.6584,"o":21.9,"w":19.7,"d":25.4,"a":0.331,"t":"yes"},{"s":0.6524,"o":15.8,"w":19.6,"d":19.6,"a":1.551,"t":"yes"},{"s":0.4989,"o":68.9,"w":9.3,"d":14,"a":-0.017,"t":"yes"},{"s":0.7279,"o":-44.2,"w":12.2,"d":16,"a":-0.503,"t":"yes"},{"s":0.5334,"o":56,"w":12.9,"d":15.5,"a":1.47,"t":"yes"},{"s":0.4489,"o":56.5,"w":12.2,"d":18,"a":0.236,"t":"detached"},{"s":0.4377,"o":94.9,"w":10.2,"d":17.6,"a":-0.948,"t":"detached"},{"s":0.4556,"o":-45.7,"w":13,"d":22.8,"a":-1.335,"t":"detached"},{"s":0.7615,"o":-75.9,"w":18.3,"d":59.7,"a":0.959,"t":"terrace"},{"s":0.9858,"o":-79.5,"w":11.7,"d":18.5,"a":0.828,"t":"detached"},{"s":0.9925,"o":-88.1,"w":6.8,"d":10.2,"a":-0.321,"t":"yes"},{"s":0.9858,"o":-57.1,"w":14.8,"d":16.5,"a":0.828,"t":"detached"},{"s":0.9852,"o":-45.7,"w":10.4,"d":11.2,"a":0.503,"t":"detached"},{"s":0.9873,"o":-16.3,"w":6.4,"d":6.6,"a":1.511,"t":"yes"},{"s":0.9925,"o":-17.5,"w":10.5,"d":15.5,"a":1.511,"t":"detached"},{"s":0.9978,"o":-25,"w":3.2,"d":4.3,"a":-0.059,"t":"yes"},{"s":0.9933,"o":-47.2,"w":15.9,"d":19.3,"a":1.564,"t":"detached"},{"s":0.9852,"o":-104.4,"w":10.4,"d":13.5,"a":0.503,"t":"detached"},{"s":1,"o":-77.3,"w":9.9,"d":11.8,"a":0.255,"t":"detached"},{"s":1,"o":-54,"w":12.8,"d":13.8,"a":-0.007,"t":"detached"},{"s":1,"o":-17.6,"w":9.6,"d":11.1,"a":0.098,"t":"detached"},{"s":0.9612,"o":17.7,"w":8.5,"d":11.4,"a":-0.005,"t":"detached"},{"s":0.9687,"o":16.9,"w":8,"d":10,"a":1.147,"t":"yes"},{"s":0.9732,"o":23.8,"w":7.6,"d":10.1,"a":1.147,"t":"detached"},{"s":0.9717,"o":33.6,"w":4.2,"d":11.6,"a":-0.424,"t":"yes"},{"s":0.9784,"o":21.2,"w":10.6,"d":13.2,"a":-0.005,"t":"detached"},{"s":0.953,"o":60.5,"w":9.1,"d":11.3,"a":1.394,"t":"detached"},{"s":0.953,"o":103.4,"w":11.2,"d":12.8,"a":0.347,"t":"detached"},{"s":0.9432,"o":109.6,"w":6.1,"d":11.5,"a":-0.284,"t":"detached"},{"s":0.9477,"o":77.9,"w":13.7,"d":24.1,"a":-1.436,"t":"detached"},{"s":0.944,"o":54.3,"w":6.6,"d":8.6,"a":-0.075,"t":"yes"},{"s":0.9447,"o":15,"w":11.3,"d":20.8,"a":0.03,"t":"detached"},{"s":0.7674,"o":14.8,"w":10,"d":13.1,"a":-1.552,"t":"detached"},{"s":0.7787,"o":23.1,"w":23.1,"d":23.8,"a":1.537,"t":"detached"},{"s":0.7869,"o":31.4,"w":12,"d":12.9,"a":1.41,"t":"detached"},{"s":0.7907,"o":18.5,"w":9.7,"d":18.4,"a":1.536,"t":"detached"},{"s":0.8004,"o":18.8,"w":18.3,"d":21.3,"a":-0.035,"t":"detached"},{"s":0.8109,"o":21.5,"w":17.1,"d":26.8,"a":-0.035,"t":"detached"},{"s":0.8101,"o":50.6,"w":16.3,"d":30.1,"a":-0.035,"t":"detached"},{"s":0.8236,"o":13.8,"w":6.5,"d":10.2,"a":-0.035,"t":"yes"},{"s":0.8251,"o":32.7,"w":16.7,"d":16.8,"a":-0.296,"t":"detached"},{"s":0.7511,"o":19.6,"w":3.9,"d":8.3,"a":-1.347,"t":"yes"},{"s":0.8796,"o":15.9,"w":10.4,"d":16.9,"a":0.119,"t":"detached"},{"s":0.8871,"o":16.4,"w":10.9,"d":13,"a":-1.544,"t":"detached"},{"s":0.9417,"o":-15.5,"w":5.8,"d":10.5,"a":-1.384,"t":"garage"},{"s":0.9477,"o":-18.1,"w":6.6,"d":10.7,"a":-1.384,"t":"yes"},{"s":0.9552,"o":-15,"w":8.5,"d":13.7,"a":0.047,"t":"detached"},{"s":0.9043,"o":19.1,"w":8.7,"d":10.4,"a":0.106,"t":"detached"},{"s":0.9215,"o":17.6,"w":8.7,"d":12.8,"a":0.053,"t":"detached"},{"s":0.9178,"o":54.8,"w":10.1,"d":10.3,"a":-0.627,"t":"detached"},{"s":0.8483,"o":14.8,"w":21.9,"d":21.9,"a":0.063,"t":"detached"},{"s":0.8363,"o":17.6,"w":17.5,"d":27.4,"a":0.118,"t":"detached"},{"s":0.9185,"o":-17.3,"w":11,"d":13.4,"a":0.001,"t":"detached"},{"s":0.9035,"o":-13.3,"w":19.7,"d":21.4,"a":0.158,"t":"detached"},{"s":0.9305,"o":-14.2,"w":10.8,"d":15.6,"a":0.001,"t":"detached"},{"s":0.8804,"o":-26.1,"w":12,"d":29.6,"a":-1.451,"t":"semidetached_house"},{"s":0.9709,"o":-14.6,"w":18.7,"d":23.4,"a":-0.372,"t":"detached"},{"s":0.9762,"o":-37.4,"w":13.9,"d":31.6,"a":-0.215,"t":"detached"},{"s":0.9829,"o":-69,"w":12.8,"d":17.9,"a":-0.215,"t":"detached"},{"s":0.9822,"o":-57.4,"w":14.6,"d":17.8,"a":-0.215,"t":"detached"},{"s":0.9829,"o":-41.2,"w":4,"d":5.3,"a":-0.162,"t":"yes"},{"s":0.9747,"o":-78.8,"w":15.9,"d":19.8,"a":-0.267,"t":"detached"},{"s":0.9657,"o":-84.3,"w":14.8,"d":21.8,"a":1.251,"t":"detached"},{"s":0.9417,"o":-88.1,"w":12.1,"d":13,"a":-1.384,"t":"detached"},{"s":0.9328,"o":-39,"w":4.6,"d":4.9,"a":-1.151,"t":"yes"},{"s":0.8034,"o":-65.6,"w":4.4,"d":4.8,"a":1.536,"t":"yes"},{"s":0.8266,"o":-20.8,"w":18.6,"d":23.7,"a":-0.035,"t":"residential"},{"s":0.8505,"o":-23.3,"w":13.9,"d":21.4,"a":0.063,"t":"residential"},{"s":0.8677,"o":-100.6,"w":5.8,"d":7.8,"a":0.511,"t":"yes"},{"s":0.7727,"o":-91.6,"w":3.1,"d":10.8,"a":1.537,"t":"roof"},{"s":0.7749,"o":-76.8,"w":3.9,"d":5,"a":-0.034,"t":"roof"},{"s":0.7779,"o":-76.3,"w":3.4,"d":5,"a":-0.034,"t":"roof"},{"s":0.7794,"o":-62,"w":3.8,"d":4,"a":-0.034,"t":"yes"},{"s":0.7757,"o":-62.6,"w":3.4,"d":3.7,"a":-0.034,"t":"yes"},{"s":0.7719,"o":-57.6,"w":4.3,"d":4.6,"a":-0.034,"t":"yes"},{"s":0.7682,"o":-58,"w":3.6,"d":3.6,"a":1.537,"t":"yes"},{"s":0.7697,"o":-11.8,"w":6.5,"d":7.4,"a":1.537,"t":"roof"},{"s":0.7734,"o":-11.1,"w":6.5,"d":7.4,"a":1.537,"t":"roof"},{"s":0.7772,"o":-11,"w":6.5,"d":7.4,"a":1.537,"t":"roof"},{"s":0.7809,"o":-10.5,"w":6.5,"d":7.4,"a":1.537,"t":"roof"},{"s":0.7967,"o":-20.1,"w":13.7,"d":25.2,"a":0.018,"t":"residential"},{"s":0.7989,"o":-40.1,"w":3,"d":18.7,"a":0.018,"t":"roof"},{"s":0.8049,"o":-39,"w":2.9,"d":12.9,"a":0.018,"t":"roof"},{"s":0.8034,"o":-49.5,"w":16.5,"d":38.9,"a":0.018,"t":"residential"},{"s":0.8691,"o":-33.2,"w":4.7,"d":9.7,"a":1.518,"t":"yes"},{"s":0.8684,"o":-30.8,"w":11.6,"d":12.6,"a":-0.801,"t":"yes"},{"s":0.8684,"o":-56.6,"w":14.3,"d":19.7,"a":1.189,"t":"yes"},{"s":0.9807,"o":-109.5,"w":8.2,"d":10.7,"a":-0.319,"t":"yes"},{"s":0.7742,"o":-66.7,"w":16.1,"d":38,"a":0.019,"t":"residential"},{"s":0.7944,"o":-71.5,"w":6.3,"d":9,"a":-0.035,"t":"yes"},{"s":0.7952,"o":-81.4,"w":11.6,"d":17.8,"a":1.536,"t":"residential"},{"s":0.7704,"o":-94.2,"w":12.8,"d":22,"a":1.537,"t":"residential"},{"s":0.8677,"o":-95.1,"w":12.7,"d":14.9,"a":-1.06,"t":"yes"},{"s":0.8677,"o":-61.1,"w":10.6,"d":13.8,"a":-1.113,"t":"residential"},{"s":0.8677,"o":-73.3,"w":9.5,"d":14.4,"a":-1.113,"t":"residential"},{"s":0.8655,"o":-78.3,"w":19.2,"d":19.3,"a":-1.447,"t":"residential"},{"s":0.8655,"o":-48.5,"w":12.4,"d":15.6,"a":-1.447,"t":"residential"},{"s":0.864,"o":-58.1,"w":7.5,"d":19.2,"a":0.063,"t":"yes"},{"s":0.8625,"o":-20.4,"w":12.2,"d":19.3,"a":-1.56,"t":"residential"},{"s":0.8161,"o":-12.4,"w":6.3,"d":7.7,"a":-0.035,"t":"yes"},{"s":0.8176,"o":-16.3,"w":2.7,"d":3.8,"a":1.536,"t":"yes"},{"s":0.8169,"o":-34.3,"w":13.3,"d":40.4,"a":1.536,"t":"residential"},{"s":0.8049,"o":-14.5,"w":11.5,"d":16.4,"a":1.536,"t":"yes"},{"s":0.7764,"o":-24.2,"w":13.1,"d":42.2,"a":-0.034,"t":"residential"},{"s":0.4399,"o":-46.7,"w":7.7,"d":9.3,"a":-1.314,"t":"yes"},{"s":0.4564,"o":-82.8,"w":4.4,"d":8.6,"a":0.183,"t":"roof"},{"s":0.4684,"o":-90.2,"w":3.4,"d":5.7,"a":-1.259,"t":"yes"},{"s":0.4676,"o":-47.2,"w":6.4,"d":13,"a":0.103,"t":"yes"},{"s":0.4669,"o":-26.7,"w":17.4,"d":20.5,"a":-1.468,"t":"house"},{"s":0.8677,"o":-92.7,"w":11.6,"d":15.8,"a":0.511,"t":"yes"},{"s":0.8684,"o":-84.8,"w":9.8,"d":20.6,"a":1.241,"t":"yes"},{"s":0.0807,"o":63.6,"w":18.2,"d":29.7,"a":-1.398,"t":"yes"},{"s":0.0547,"o":104,"w":4.4,"d":5.7,"a":1.376,"t":"shed"},{"s":0.3569,"o":93.2,"w":14.9,"d":26.5,"a":-0.444,"t":"semidetached_house"},{"s":0.5581,"o":89.8,"w":10.2,"d":12.5,"a":0.079,"t":"house"},{"s":0.6629,"o":21.2,"w":16.9,"d":17.1,"a":-0.345,"t":"detached"},{"s":0.5746,"o":-101.6,"w":18.5,"d":19.2,"a":1.493,"t":"detached"},{"s":0.4772,"o":-79.6,"w":14.7,"d":17.9,"a":-0.421,"t":"semidetached_house"},{"s":0.9642,"o":-44.7,"w":13.9,"d":15.6,"a":1.304,"t":"detached"},{"s":0.929,"o":21.3,"w":9.8,"d":23,"a":0.996,"t":"detached"},{"s":0.9537,"o":27.7,"w":8.3,"d":11.6,"a":0.166,"t":"detached"},{"s":0.9545,"o":13.7,"w":5.4,"d":5.4,"a":-1.532,"t":"carport"},{"s":0.9313,"o":76.5,"w":9.3,"d":17.8,"a":-0.366,"t":"detached"},{"s":0.926,"o":71,"w":7,"d":8,"a":1.258,"t":"carport"},{"s":0.9125,"o":94.9,"w":6.5,"d":9,"a":0.158,"t":"residential"},{"s":0.8603,"o":15.4,"w":14.2,"d":15.5,"a":-0.094,"t":"detached"},{"s":0.0382,"o":-41.4,"w":5.9,"d":62.4,"a":1.429,"t":"carport"},{"s":0.0442,"o":-69.2,"w":5.8,"d":31.7,"a":1.428,"t":"yes"},{"s":0.0457,"o":-55.9,"w":4.4,"d":9.7,"a":1.428,"t":"yes"},{"s":0.1024,"o":-96.2,"w":11.4,"d":27.5,"a":1.394,"t":"yes"},{"s":0.1032,"o":-97.3,"w":11,"d":29.6,"a":1.478,"t":"yes"},{"s":0.1062,"o":-94.4,"w":5.8,"d":29.5,"a":-1.538,"t":"yes"},{"s":0.1024,"o":-65.2,"w":3.9,"d":8.9,"a":0.085,"t":"yes"},{"s":0.092,"o":-41.9,"w":60.6,"d":118.1,"a":-0.109,"t":"yes"},{"s":0.3622,"o":56.4,"w":22.6,"d":25.2,"a":-0.418,"t":"detached"},{"s":0.8311,"o":50.9,"w":4.5,"d":10,"a":-0.653,"t":"yes"},{"s":0.8939,"o":49.4,"w":6.8,"d":7.6,"a":0.36,"t":"residential"},{"s":0.8983,"o":39.6,"w":4.9,"d":6.8,"a":1.32,"t":"residential"},{"s":1,"o":-25.4,"w":6.1,"d":8.1,"a":1.302,"t":"yes"},{"s":0.3845,"o":104,"w":13.6,"d":23.9,"a":-0.106,"t":"residential"}]}, prof:{h:[0.0,2.5,3.5,3.0,1.1,1.0,1.7,2.2,2.6,3.8,4.9,4.9,4.2,3.9,4.3,4.5,4.5,4.3,4.3,3.9,3.8,3.7,3.9,4.1,4.2,4.0,3.6,2.9,1.7,0.8,-0.1,-0.2,-0.0,1.0,2.4,3.5,4.4,4.7,4.8,4.3,4.2,4.6,5.5,6.3,6.7,7.0,6.9,6.8,6.6,6.5,6.5,6.4,6.5,6.2,5.8,4.9,3.8,2.7,1.4,-0.3,-2.2,-3.4,-3.2,-2.7,-1.6,-0.4,1.4,2.4,2.5,2.0,1.2,0.5,-0.4,-1.5,-2.6,-3.1,-3.6,-3.6,-3.6,-3.6,-3.4,-3.0,-2.3,-1.6,-1.2,-1.1,-1.4,-1.6,-1.9,-2.0,-2.7,-2.7,-2.5,-1.9,-2.1,-2.5,-3.0,-3.3,-3.4]},
   seg:[['s',90],['t',2.7,467],['s',57.1],['t',0.6,573],['t',-10,23],['t',-38.3,14],['t',-32.8,14],['t',-4.1,56],['s',50.9],['t',0.4,1146],['t',-1.1,417],['t',3.8,60],['t',13.5,25],['t',3,76],['t',0.7,655],['s',2],['t',9.5,24],['t',33,14],['t',28.1,14],['t',7.9,29],['t',4.3,53],['t',5.7,40],['t',2.6,176],['s',22.7],['t',-7.6,75],['t',-1.8,318],['t',-3.3,139],['t',0.7,655],['t',7.3,31],['t',24,14],['t',9,25],['t',1.4,164],['t',-5.5,42],['t',-16,14],['t',-19.4,14],['t',-9.9,23],['t',1.8,127],['t',14,33],['t',4.4,104],['s',13.2],['t',-6,210],['t',-0.8,573],['t',-3.5,131],['s',21.9],['t',5,46],['t',21.3,22],['t',21.5,16],['t',6.7,34],['t',-10.2,22],['t',-48.2,14],['t',-10.7,21],['t',1.1,208],['t',7.3,47],['t',4.3,107],['t',2.5,458],['s',45.3],['t',3.9,176],['s',74],['t',3.4,607],['t',5.1,112],['s',190],['t',-4,143],['s',8],['t',9.4,24],['t',11.7,20],['t',-0.8,286],['t',-9.4,24],['t',-4.3,53],['s',4.8],['t',11.5,20],['t',25.7,14],['t',10,23],['t',-18.2,14],['t',-47,14],['t',-11.7,20],['t',10.9,21],['t',10.3,22],['t',5,298],['t',6,38],['t',9.9,23],['t',4.3,53],['s',14],['t',-6,96],['s',20],['t',2.3,399],['s',40],['t',-5.5,104],['s',34],['t',-7.8,73],['s',9.1],['t',11.4,50],['t',1.2,287],['t',23.2,14],['t',41.6,14],['t',15.5,15],['t',-4.6,125],['t',-7.8,59],['t',-1.6,573],['t',-9.4,49],['t',-3.9,470],['t',-3.1,185],['s',4.5],['t',3.1,185],['s',38],['t',-2.2,521],['t',4.1,140],['s',28],['t',3.9,147],['s',87.8],['t',-12.6,18],['t',-18,14],['t',-7.8,29],['s',19.8],['t',11.1,21],['t',16,14],['t',9.1,25],['t',9.6,36],['t',2.2,104],['s',113.3],['t',-7.6,30],['t',-29.6,14],['t',-7.4,31],['t',-4.6,50],['t',-28.8,14],['t',-33.3,14],['t',-6.8,34],['s',39.4],['t',-17.6,14],['t',-32.6,14],['t',-13.7,17],['t',3.2,1576],['t',7.8,29],['t',20.5,14],['t',19.9,17],['t',61.7,14],['t',8.5,27],['t',3.6,223],['t',-1.1,625],['t',-9.5,60],['t',-0.8,430],['t',-5.8,40],['t',-9.6,24],['t',-4.3,53],['s',2.9],['t',23.5,14],['t',44.2,14],['t',20.5,14],['s',52.9],['t',-7,33],['t',-8.8,26],['t',-3,76],['s',101.6],['t',-11.2,20],['t',-68,14],['t',-11,21],['t',-1.1,625],['t',2.6,1322],['t',1.5,153],['t',16,14],['t',33.4,14],['t',22.7,14],['t',2.7,85],['t',-3.7,279],['t',-1.8,318],['t',-4.6,100],['s',7.5],['t',-5.4,42],['t',-9.6,24],['t',-10.2,34],['t',-20,14],['t',-23.6,14],['t',-7.8,29],['t',2,2922],['s',29.2],['t',-5.1,45],['t',-20.3,17],['t',-3.7,62],['s',68.1],['t',14.1,16],['t',37,14],['t',25.9,14],['t',1.9,121],['s',26.1]]}
@@ -354,7 +395,16 @@ const CARS=[
  {id:'stratto', name:'Stratto HF', era:'1970-luku', drive:'rwd', power:280, grip:.97, a:1.12, b:.98, k2:1.05, mass:.78, turn:1.22, sound:1.15, asph:1.07, desc:'Lyhyt keskimoottorinen kiila. Terävin ohjaus, mutta hermostunut perä. Parhaimmillaan asfaltilla.',
   shape:'wedge', paint:['#c8201a','#f4f1e8'], rim:'#d8d8d8', unlock:'Palkintopallisija Portugalin rallissa'},
  {id:'seliika', name:'Seliika GT-Four', era:'1990-luku', drive:'awd', power:325, grip:1.08, a:1.26, b:1.3, k2:1.85, mass:1.14, turn:.95, sound:.95, turbo:true, desc:'Raskas voimapakkaus. Kovin loppunopeus ja vakaa, mutta hidas kääntymään ja jarrutettava ajoissa.',
-  shape:'coupe90', paint:['#f2f2f0','#d1262b'], rim:'#cfd2d6', unlock:'Palkintopallisija Uudessa-Seelannissa'}
+  shape:'coupe90', paint:['#f2f2f0','#d1262b'], rim:'#cfd2d6', unlock:'Palkintopallisija Uudessa-Seelannissa'},
+
+ {id:'alppi', name:'Alppi A110', era:'1970-luku', drive:'rwd', power:178, grip:1.12, a:1.1, b:1.04, k2:1.2, mass:.62, turn:1.2, sound:1.25, asph:1.1, desc:'Takamoottorinen pikkukiila. Hyvin kevyt ja nopea mutkissa, mutta perä liikkuu herkästi. Asfaltilla kuningas.',
+  shape:'coupe', paint:['#2a60c4','#f4f4f0'], rim:'#e4e4e0', unlock:'Palkintopallisija Korsikan rallissa'},
+ {id:'metru', name:'Metru 6R4', era:'1980-luku', drive:'awd', power:360, grip:.98, a:1.3, b:.98, k2:1.2, mass:.86, turn:1.08, sound:1.1, desc:'Imuinen V6 -ryhmä B -hirviö. Valtava veto ja vähän jarruja, ei anna anteeksi.',
+  shape:'groupb', paint:['#e8e8e4','#c8222a'], rim:'#2b2d31', unlock:'Palkintopallisija Argentiinan rallissa'},
+ {id:'evo', name:'Mitsu Lanseri Evo', era:'1990-luku', drive:'awd', power:300, grip:1.12, a:1.24, b:1.34, k2:1.7, mass:1.05, turn:1.04, sound:1.0, turbo:true, desc:'Terävä ja luotettava nelivetosedan. Hyvin tasainen kaikilla alustoilla.',
+  shape:'sedan90', paint:['#e9e9e6','#d2232a'], rim:'#cfa23a', unlock:'Palkintopallisija Australian rallissa'},
+ {id:'rx7', name:'Matsu RX-7', era:'1980-luku', drive:'rwd', power:245, grip:1.0, a:1.2, b:1.12, k2:1.4, mass:.85, turn:1.12, sound:1.5, desc:'Pyörivämäntämoottori kirkuu korkeilla kierroksilla. Kevyt takavetokupee, vaativa ja palkitseva.',
+  shape:'gt', paint:['#f6f6f2','#c4281c'], rim:'#1c1e22'}
 ];
 const carById=(id)=>CARS.find(c=>c.id===id)||CARS[0];
 // ---- Ajofysiikka: kaksipyörämalli, kyllästyvä rengaspito, kääntö- ja vastaohjausavut
@@ -442,10 +492,10 @@ function stepCar(c, inp, track, dt){
   const al=Math.abs(pr2.lat), near=pr2.y-Math.min(.35,Math.max(0,al-track.def.hw-1)*.09), mix=clamp((al-track.def.hw-6)/8,0,1);
   const gy=mix>0? near*(1-mix)+(track.terrain(c.x,c.z)+.1)*mix : near;
   const g=G*1.45, py=c.y+c.vy*dt-.5*g*dt*dt;
-  if(py>gy+.03){ if(!c.air){ c.jumpX=c.x; c.jumpZ=c.z; } c.y=py; c.vy-=g*dt; c.air=true; c.airT+=dt; }
+  if(py>gy+.03){ if(!c.air){ c.jumpX=c.x; c.jumpZ=c.z; c.airH=0; } c.airH=Math.max(c.airH||0,py-gy); c.y=py; c.vy-=g*dt; c.air=true; c.airT+=dt; }
   else { const lim=Math.hypot(c.vx,c.vz)*.3+.5, gv=clamp((gy-c.y)/dt,-lim,lim);
     if(c.air&&c.airT>.18){ c.landed=Math.min(1,Math.max(0,gv-c.vy)/9); if(c.landed>.5){ const d=(c.landed-.5)*18; addDamage(c,2.5+d,0,-1); addDamage(c,2.5+d*.6,0,1); } c.vx*=1-c.landed*.06; c.vz*=1-c.landed*.06;
-      const len=Math.hypot(c.x-c.jumpX,c.z-c.jumpZ); if(c.airT>.35&&len>7) c.jump=len; }
+      const len=Math.hypot(c.x-c.jumpX,c.z-c.jumpZ); if(c.airT>.45&&(c.airH||0)>.75&&len>9) c.jump=len; }
     c.vy=c.air?0:gv; c.y=gy; c.air=false; c.airT=0; }
   const sp=Math.hypot(c.vx,c.vz), gears=[0,13,21,29,37,62];
   let gr=1; while(gr<5&&sp>gears[gr]) gr++; c.gear=gr;
@@ -587,6 +637,15 @@ const THEMES={
  portugal:{fog:['#e3e0d2',150,520],hemi:['#fff2dc','#7a6a44',.9],sun:['#ffecc4',.95],skyTop:[.2,.47,.82],skyHor:[.9,.88,.8],cloud:.45,
   g:['#7b8a45','#93a04f','#5f7338','#b2a35f'],trees:[['pine',.35],['birch',.3],['olive',.15],['bush',.2]],spr:['#2f5a30','#3a6532','#27502c','#47703a'],house:'stone',lake:'#3c7fa0',ridge:'#8a8a78',ridgeH:1.6,dust:'#d9c7a3',grit:'#8f8470',rock:true,
   road:['#a89a82',['#cbbd9f','#857a64','#9b8e76','#c0b194','#6a604f'],'rgba(70,60,45,.34)'],edge:'#97886c',verge:'#7e8c48',vergeIn:'#9a9060'},
+ aus:{fog:['#ead9b6',150,540],hemi:['#fff0d6','#8a7a44',.9],sun:['#ffe7b8',.95],skyTop:[.2,.5,.84],skyHor:[.93,.87,.76],cloud:.4,
+  g:['#8e8f4a','#a39a52','#6c7a3e','#bfa862'],trees:[['birch',.3],['bush',.35],['acacia',.2],['pine',.15]],spr:['#5a7a46','#66854a','#4a6a3c','#728f50'],house:'farm',lake:'#3b84a8',ridge:'#7a8a6a',ridgeH:1.3,dust:'#d9a070',grit:'#9a7a54',
+  road:['#b86a3e',['#d98a58','#8a4a2a','#a85a34','#c97a48','#6d3a20'],'rgba(100,50,25,.38)'],edge:'#9a5632',verge:'#8e9348',vergeIn:'#a07a44'},
+ arg:{fog:['#eadfc8',170,580],hemi:['#fff1d8','#8a7a50',.92],sun:['#ffecc0',1.0],skyTop:[.14,.43,.84],skyHor:[.9,.88,.82],cloud:.25,
+  g:['#a39060','#b9a572','#85804d','#c9b685'],trees:[['bush',.5],['acacia',.25],['cypress',.1],['mound',.15]],spr:['#6c7a48','#788650','#5c6a3d','#85915a'],house:'stone',lake:'#3a86a8',ridge:'#8b7a68',ridgeH:2.1,dust:'#e1c9a0',grit:'#a89070',rock:true,
+  road:['#b49f7d',['#d3c3a0','#8d7a5a','#a3906f','#c8b793','#6f604a'],'rgba(85,70,45,.34)'],edge:'#a08a64',verge:'#9a9058',vergeIn:'#a8946a'},
+ korsika:{fog:['#dbe6ee',180,600],hemi:['#e6f0ff','#7a7a58',.9],sun:['#fff0d0',.98],skyTop:[.14,.46,.86],skyHor:[.8,.89,.95],cloud:.4,
+  g:['#7f8a55','#939c5f','#66744a','#a39e6c'],trees:[['pine',.4],['cypress',.15],['olive',.15],['bush',.3]],spr:['#3a5a35','#44663c','#314f30','#4f7142'],house:'stone',lake:'#1f78b0',ridge:'#8793a0',ridgeH:2.0,dust:'#d8d4c8',grit:'#9a948a',rock:true,
+  road:['#5a5d61',[],''],edge:'#8c8a7c',verge:'#7b8a5a',vergeIn:'#8c8a7c'},
  nz:{fog:['#d2e2ea',150,560],hemi:['#e8f2ff','#6a8a48',.95],sun:['#fff0cf',.88],skyTop:[.2,.5,.86],skyHor:[.82,.9,.94],cloud:1,
   g:['#5fa03a','#76b24a','#4d8c35','#8dbf55'],trees:[['pine',.3],['bush',.45],['olive',.1],['birch',.15]],spr:['#2a5e2e','#336a33','#25552b','#3c7439'],house:'farm',lake:'#2b88b3',ridge:'#6b9360',ridgeH:1.2,dust:'#cdbfa0',grit:'#8a8570',sheep:true,
   road:['#aea593',['#cfc6b2','#8a8272','#a39b88','#c4baa4','#6e6859'],'rgba(65,58,45,.32)'],edge:'#9b927d',verge:'#68a03c',vergeIn:'#80aa48'}
@@ -722,8 +781,8 @@ function buildWorld(track){
       const m=Math.max(1,Math.round(q.d/Math.max(4,q.w))); for(let k=0;k<m;k++){ const t=(k-(m-1)/2)*q.d/m; solid(c.x+sx*t,c.z+cz*t,Math.max(2.2,q.w*.5)); } }); }
   // yleisö, paalit, mutkamerkit
   // liput: Suomen lippu aina, sekaan kyseisen maan liput
-  const FLAGS_BY={lumi:['se'],alpit:['fr','mc'],kreikka:['gr'],safari:['ke'],wales:['wales'],portugal:['pt'],nz:['nz']}, FOREIGN=FLAGS_BY[def.theme]||[]; let cc=0;
-  const FC={w:C('#f5f5f2'),bl:C('#0b4f9c'),sb:C('#006aa7'),sy:C('#fecc00'),fb:C('#0055a4'),fr:C('#ef4135'),mr:C('#ce1126'),gb:C('#0d5eaf'),k:C('#141414'),kr:C('#bb0000'),kg:C('#007a3d'),wg:C('#00a651'),wd:C('#d3202f'),sh:C('#7a1010'),pg:C('#006600'),pr:C('#ff0000'),py:C('#ffcc00'),nb:C('#00247d'),nr:C('#cc142b')};
+  const FLAGS_BY={lumi:['se'],alpit:['fr','mc'],kreikka:['gr'],safari:['ke'],wales:['wales'],portugal:['pt'],nz:['nz'],aus:['au'],arg:['ar'],korsika:['fr']}, FOREIGN=FLAGS_BY[def.theme]||[]; let cc=0;
+  const FC={w:C('#f5f5f2'),bl:C('#0b4f9c'),sb:C('#006aa7'),sy:C('#fecc00'),fb:C('#0055a4'),fr:C('#ef4135'),mr:C('#ce1126'),gb:C('#0d5eaf'),k:C('#141414'),kr:C('#bb0000'),kg:C('#007a3d'),wg:C('#00a651'),wd:C('#d3202f'),sh:C('#7a1010'),pg:C('#006600'),pr:C('#ff0000'),py:C('#ffcc00'),nb:C('#00247d'),nr:C('#cc142b'),ab:C('#74acdf'),ay:C('#f6b40e')};
   const FLAG={ fi:[['w',0,0,1.3,.8,.05],['bl',-.3,0,.2,.8,.08],['bl',0,0,1.3,.2,.08]],
     se:[['sb',0,0,1.3,.8,.05],['sy',-.28,0,.2,.8,.08],['sy',0,0,1.3,.2,.08]],
     fr:[['fb',-.433,0,.433,.8,.05],['w',0,0,.433,.8,.05],['fr',.433,0,.433,.8,.05]],
@@ -732,6 +791,8 @@ function buildWorld(track){
     ke:[['k',0,.28,1.3,.24,.05],['w',0,.145,1.3,.03,.05],['kr',0,0,1.3,.26,.05],['w',0,-.145,1.3,.03,.05],['kg',0,-.28,1.3,.24,.05],['sh',0,0,.24,.46,.09],['w',0,0,.1,.3,.1]],
     pt:[['pg',-.39,0,.52,.8,.05],['pr',.26,0,.78,.8,.05],['py',-.13,0,.26,.26,.08],['pr',-.13,0,.14,.14,.1],['w',-.13,0,.06,.06,.11]],
     nz:[['nb',0,0,1.3,.8,.05],['w',-.325,.2,.65,.14,.07],['w',-.325,.2,.14,.4,.07],['nr',-.325,.2,.65,.07,.08],['nr',-.325,.2,.07,.4,.08],['nr',.28,.22,.09,.09,.08],['nr',.5,.0,.09,.09,.08],['nr',.12,-.06,.09,.09,.08],['nr',.34,-.24,.09,.09,.08]],
+    au:[['nb',0,0,1.3,.8,.05],['w',-.325,.2,.65,.14,.07],['w',-.325,.2,.14,.4,.07],['nr',-.325,.2,.65,.07,.08],['nr',-.325,.2,.07,.4,.08],['w',-.3,-.22,.12,.12,.08],['w',.3,.26,.07,.07,.08],['w',.5,.02,.07,.07,.08],['w',.3,-.2,.07,.07,.08],['w',.12,.0,.07,.07,.08]],
+    ar:[['ab',0,.27,1.3,.27,.05],['w',0,0,1.3,.26,.05],['ab',0,-.27,1.3,.27,.05],['ay',0,0,.16,.16,.08]],
     wales:[['w',0,.2,1.3,.4,.05],['wg',0,-.2,1.3,.4,.05],['wd',0,0,.62,.3,.09],['wd',.3,.08,.3,.1,.09],['wd',-.2,-.02,.1,.28,.09]] };
   function flag(b,x,y,z,h,kind){ const sx=Math.sin(h), cz=Math.cos(h), K=1.4; for(const [c,da,dy,wid,hei,th] of FLAG[kind]) b.add(box,x+sx*(.7+da*K),y+(.4+dy-hei/2)*K,z+cz*(.7+da*K),th,hei*K,wid*K,h,FC[c]); }
   function crowd(i,side){ const p=P[i], rx=-Math.cos(p.h), rz=Math.sin(p.h);
@@ -748,7 +809,7 @@ function buildWorld(track){
   // reunatolpat
   for(let i=8;i<track.N;i+=10){ const p=P[i]; for(const s of [-1,1]){ const off=(def.hw+1.4)*s, x=p.x-Math.cos(p.h)*off, z=p.z+Math.sin(p.h)*off;
       batch(x,z).add(box,x,p.y-.1,z,.12,.8,.12,p.h,white); batch(x,z).add(box,x,p.y+.55,z,.14,.18,.14,p.h,dark); } }
-  for(const b of chunks.values()) root.add(b.mesh(lam));
+  for(const b of chunks.values()){ const cm=b.mesh(lam); cm.castShadow=true; cm.receiveShadow=true; root.add(cm); }
   // lähtö- ja maaliportti
   function gate(i,text,bg){ const p=P[i], g=new THREE.Group(), w=def.hw+1.5;
     const pm=new THREE.MeshLambertMaterial({color:'#1a1d22'});
@@ -778,6 +839,7 @@ function buildWorld(track){
   root.add(sky);
   function near(x,z){ const ci=Math.floor(x/OC), cj=Math.floor(z/OC), out=[];
     for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const l=obstacles.get(okey(ci+a,cj+b)); if(l) out.push(...l);} return out; }
+  root.traverse(o=>{ if(o.isMesh&&o.material&&o.material.isMeshLambertMaterial) o.receiveShadow=true; });
   return {root, sky, obstacles:near, theme:TH};
 }
 // ---- Autot (omia, kuvitteellisia malleja eri vuosikymmeniltä), pöly ja renkaanjäljet
@@ -803,11 +865,47 @@ function ENV(){ if(_env) return _env; const mk=(f)=>{ const c=document.createEle
   const bot=mk(x=>{ x.fillStyle='#5a4c38'; x.fillRect(0,0,64,64); });
   _env=new THREE.CubeTexture([side,side,top,bot,side,side]); _env.needsUpdate=true; return _env; }
 let _glow=null; function GLOW(){ if(_glow) return _glow; _glow=canvasTex(64,64,(c)=>{ const g=c.createRadialGradient(32,32,1,32,32,31); g.addColorStop(0,'rgba(255,255,255,1)'); g.addColorStop(.35,'rgba(255,255,255,.45)'); g.addColorStop(1,'rgba(255,255,255,0)'); c.fillStyle=g; c.fillRect(0,0,64,64); }); return _glow; }
+
+// ---- Pyöristetty korirakenne: sivuprofiilista lasketaan poikkileikkaukset (superellipsi), jotka kapenevat keulassa ja perässä
+function polyY(pts,z){ if(z<=pts[0][0]) return pts[0][1]; for(let i=1;i<pts.length;i++){ if(z<=pts[i][0]){ const a=pts[i-1],b=pts[i]; return a[1]+(b[1]-a[1])*(z-a[0])/Math.max(1e-6,b[0]-a[0]); } } return pts[pts.length-1][1]; }
+function smoothY(pts,z,r){ let s=0; for(let k=-3;k<=3;k++) s+=polyY(pts,z+k*r/3); return s/7; }
+function loftGeo(st,M,th0,th1,cap){
+  const pos=[],idx=[],N=st.length;
+  const pw=(v,e)=>Math.sign(v)*Math.pow(Math.abs(v),e);
+  for(const q of st){ for(let j=0;j<=M;j++){ const th=th0+(th1-th0)*j/M, c=Math.cos(th), sn=Math.sin(th);
+      const x=q.w*pw(c,2/q.nu), y=sn>=0? q.yc+q.hu*Math.pow(sn,2/q.nu) : q.yc-q.hl*Math.pow(-sn,2/q.nl); pos.push(x,y,q.z); } }
+  for(let i=0;i<N-1;i++) for(let j=0;j<M;j++){ const a=i*(M+1)+j,b=a+1,c=a+M+1,d=c+1; idx.push(a,c,b,b,c,d); }
+  if(cap) for(const [i,flip] of [[0,0],[N-1,1]]){ const base=pos.length/3, q=st[i]; let cy=0; for(let j=0;j<=M;j++) cy+=pos[(i*(M+1)+j)*3+1]; cy/=(M+1);
+    pos.push(0,cy,q.z); for(let j=0;j<=M;j++){ const k=(i*(M+1)+j)*3; pos.push(pos[k],pos[k+1],pos[k+2]); }
+    for(let j=0;j<M;j++){ if(flip) idx.push(base,base+1+j,base+2+j); else idx.push(base,base+2+j,base+1+j); } }
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setIndex(idx); g.computeVertexNormals(); return g; }
+function makeBody(S,W){
+  const B=S.body, bot=B.slice(0,4), top=B.slice(4).reverse();
+  const z0=Math.min(B[0][0],top[0][0]), z1=Math.max(B[3][0],B[4][0]), L=z1-z0, E=.28;
+  const zs=[]; for(const d of [0,.02,.05,.09,.14,.2,E]) zs.push(z0+d); const n=26; for(let i=1;i<n;i++) zs.push(z0+E+(L-2*E)*i/n); for(const d of [E,.2,.14,.09,.05,.02,0]) zs.push(z1-d);
+  const st=zs.map(z=>{ const d=Math.min(z-z0,z1-z), kf=d>=E?1:.93+.07*Math.sqrt(Math.max(0,1-Math.pow(1-d/E,2))), tp=d<1?1-.07*Math.pow(1-d,2):1;
+    const yb=smoothY(bot,z,.3), yt=Math.max(yb+.24,smoothY(top,z,.45)), yw=yb+.62*(yt-yb);
+    let bump=0; for(const zc of [S.wf,-S.wb]) bump+=Math.exp(-Math.pow((z-zc)/(S.wr*1.25),2)); bump*=.05+(S.flare||0)*.7;
+    return {z,yc:yw,w:W/2*tp*kf+bump*kf,hu:(yt-yw)*kf,hl:(yw-yb)*kf,nu:3.2,nl:12,yb,yt}; });
+  const geo=loftGeo(st,36,-Math.PI/2,Math.PI*1.5,true);
+  const at=(z)=>{ let b=st[0]; for(const q of st){ if(q.z<=z) b=q; else break; } const nx=st[Math.min(st.length-1,st.indexOf(b)+1)], t=nx.z>b.z?Math.max(0,Math.min(1,(z-b.z)/(nx.z-b.z))):0;
+    const l=(k)=>b[k]+(nx[k]-b[k])*t; return {yc:l('yc'),w:l('w'),hu:l('hu'),hl:l('hl'),yb:l('yb'),yt:l('yt')}; };
+  const hw=(z,y)=>{ const q=at(z); const tt=y>=q.yc?Math.min(1,(y-q.yc)/q.hu):Math.min(1,(q.yc-y)/q.hl); const nn=y>=q.yc?3.2:12; return q.w*Math.pow(Math.max(0,1-Math.pow(tt,nn)),1/nn); };
+  return {geo,hw,topY:(z)=>at(z).yt,at,z0,z1}; }
+function makeCab(S,BD,cw){
+  const C=S.cab, c0=C[0][0], c3=C[3][0], zs=[]; const n=34; for(let i=0;i<=n;i++) zs.push(c0+(c3-c0)*i/n);
+  const rf=(z)=>smoothY(C,z,.35);
+  const st=zs.map(z=>{ const e=Math.min(z-c0,c3-z), yc=BD.topY(z)-.11, hu=Math.max(.06,rf(z)-yc); return {z,yc,w:cw/2*(.84+.16*Math.min(1,e/.5)),hu,hl:0,nu:2.5,nl:2}; });
+  const geo=loftGeo(st,24,0,Math.PI,true);
+  const roof=(za,zb,th)=>{ const rs=[]; const m=10; for(let i=0;i<=m;i++){ const z=za+(zb-za)*i/m, e=Math.min(z-c0,c3-z), yc=BD.topY(z)-.11, hu=Math.max(.06,rf(z)-yc); rs.push({z,yc,w:cw/2*(.84+.16*Math.min(1,e/.5))*1.006,hu:hu+.012,hl:0,nu:2.5,nl:2}); }
+    return loftGeo(rs,8,Math.PI/2-th,Math.PI/2+th,false); };
+  const hwAt=(z,y)=>{ const e=Math.min(z-c0,c3-z), yc=BD.topY(z)-.11, hu=Math.max(.06,rf(z)-yc), w=cw/2*(.84+.16*Math.min(1,e/.5)); const t=Math.min(1,Math.max(0,(y-yc)/hu)); return w*Math.pow(Math.max(0,1-Math.pow(t,2.5)),1/2.5); };
+  return {geo,roof,hwAt,rf,yc:(z)=>BD.topY(z)-.11}; }
 function carModel(spec, number){
   const S=SHAPES[spec.shape]||SHAPES.hatch, [main,accent]=spec.paint;
   const g=new THREE.Group(), body=new THREE.Group(); body.position.y=S.lift||0; g.add(body);
-  const paint=new THREE.MeshPhongMaterial({color:main,shininess:110,specular:'#aaa',envMap:ENV(),reflectivity:.3,combine:THREE.MixOperation}), acc=new THREE.MeshPhongMaterial({color:accent,shininess:70}),
-    blk=new THREE.MeshLambertMaterial({color:'#15171a'}), glass=new THREE.MeshPhongMaterial({color:'#0d1a28',shininess:180,specular:'#e6f1ff',transparent:true,opacity:.58,depthWrite:false,envMap:ENV(),reflectivity:.55,combine:THREE.MixOperation}),
+  const paint=new THREE.MeshPhongMaterial({side:THREE.DoubleSide,color:main,shininess:110,specular:'#aaa',envMap:ENV(),reflectivity:.3,combine:THREE.MixOperation}), acc=new THREE.MeshPhongMaterial({side:THREE.DoubleSide,color:accent,shininess:70}),
+    blk=new THREE.MeshLambertMaterial({color:'#15171a'}), glass=new THREE.MeshPhongMaterial({side:THREE.DoubleSide,color:'#0d1a28',shininess:180,specular:'#e6f1ff',transparent:true,opacity:.58,depthWrite:false,envMap:ENV(),reflectivity:.55,combine:THREE.MixOperation}),
     rimM=new THREE.MeshPhongMaterial({color:spec.rim,shininess:80}), head=new THREE.MeshBasicMaterial({color:'#fff6d2'}), tail=new THREE.MeshBasicMaterial({color:'#8e1410'}), glowM=()=>new THREE.SpriteMaterial({map:GLOW(),color:'#ffffff',blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}),
     chr=new THREE.MeshPhongMaterial({color:'#cfd3d8',shininess:120,specular:'#fff',envMap:ENV(),reflectivity:.6,combine:THREE.MixOperation}), amber=new THREE.MeshBasicMaterial({color:'#ffe9a8'});
   function extr(pts,width,mat,bev){ const sh=new THREE.Shape(); pts.forEach((p,i)=>i?sh.lineTo(p[0],p[1]):sh.moveTo(p[0],p[1]));
@@ -816,20 +914,20 @@ function carModel(spec, number){
   const box=(w,h,l,x,y,z,m,par)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,l),m); b.position.set(x,y,z); (par||body).add(b); return b;};
   const cyl=(r,len,x,y,z,m,axis)=>{ const geo=new THREE.CylinderGeometry(r,r,len,14); if(axis==='x')geo.rotateZ(Math.PI/2); else if(axis==='z')geo.rotateX(Math.PI/2); const b=new THREE.Mesh(geo,m); b.position.set(x,y,z); body.add(b); return b; };
   const bev=S.bev||.08, W=S.w, front=S.body[3][0], rear=S.body[0][0], noseY=S.body[3][1]+(S.body[4][1]-S.body[3][1])*.5;
-  extr(S.body,W,paint,bev);
-  const cabYs=S.cab, cabW=S.cw;
-  extr(cabYs,cabW,glass,.05);
+  const BD=makeBody(S,W); body.add(new THREE.Mesh(BD.geo,paint));
+  const cabYs=S.cab, cabW=S.cw, CB=makeCab(S,BD,cabW);
+  body.add(new THREE.Mesh(CB.geo,glass));
   { const rf=cabYs[1][1], bel=S.body[5][1], cz=(cabYs[1][0]+cabYs[2][0])/2, cl=cabYs[2][0]-cabYs[1][0]-.12;
-    box(cabW-.12,rf-bel-.06,cl,0,(rf+bel)/2,cz,new THREE.MeshLambertMaterial({color:'#0b0c0e'}));
+    box(cabW*.66,(rf-bel)*.6,cl*.8,0,bel+(rf-bel)*.36,cz,new THREE.MeshLambertMaterial({color:'#0b0c0e'}));
     const helm=new THREE.MeshPhongMaterial({color:'#f2f2f2',shininess:90}), visor=new THREE.MeshPhongMaterial({color:'#111',shininess:200,specular:'#fff'});
     for(const s of [-1,1]){ const hy=Math.min(rf-.3,bel+.62); const h=new THREE.Mesh(new THREE.SphereGeometry(.16,14,10),helm); h.position.set(s*cabW*.23,hy,cz-.05); body.add(h);
       const v=new THREE.Mesh(new THREE.SphereGeometry(.125,10,8,0,Math.PI*2,Math.PI*.3,Math.PI*.3),visor); v.position.set(s*cabW*.23,hy-.01,cz+.06); v.scale.z=.8; body.add(v);
       box(.42,.4,.12,s*cabW*.23,bel+.28,cz-.36,blk); }
     for(const s of [-1,1]) box(.04,.04,cl*.9,s*(cabW/2-.1),rf-.1,cz,chr); } // häkkiputki
   // katto maalattuna, pilarit
-  const roofA=cabYs[1], roofB=cabYs[2]; extr([[roofA[0]+.12,roofA[1]-.04],[roofA[0]+.2,roofA[1]+.06],[roofB[0]-.1,roofB[1]+.06],[roofB[0]+.06,roofB[1]-.04]],cabW+.02,S.roofAcc?acc:paint,.04);
+  const roofA=cabYs[1], roofB=cabYs[2]; body.add(new THREE.Mesh(CB.roof(roofA[0]+.1,roofB[0]-.04,.95),S.roofAcc?acc:paint));
   for(const s of [-1,1]){ // B-pilari ja ovien raot
-    box(.05,(roofA[1]-S.body[5][1])*.9,.07,s*(cabW/2),(roofA[1]+S.body[5][1])/2+.04,(roofA[0]+roofB[0])/2,paint);
+    { const zp=(roofA[0]+roofB[0])/2, yb=CB.yc(zp)+.02, yt=CB.rf(zp)-.03, hb=CB.hwAt(zp,yb), ht=CB.hwAt(zp,yt), p=box(.05,Math.hypot(yt-yb,hb-ht),.07,s*(hb+ht)/2,(yb+yt)/2,zp,paint); p.rotation.z=s*Math.atan2(hb-ht,yt-yb); }
     box(.02,.55,.03,s*(W/2+.005),.62,(roofA[0]+roofB[0])/2,blk); box(.03,.6,.03,s*(W/2+.01),.66,(front-.9),blk);
     box(.03,.14,.2,s*(W/2+.02),.82,front-1.0,blk); // kahva
     // peilit
@@ -865,7 +963,7 @@ function carModel(spec, number){
   if(S.split) box(W*.9,.05,.3,0,.3,front+.12,blk);
   if(S.duck) box(W*.82,.05,.34,0,S.body[8][1]+.15,rear+.12,paint).rotation.x=.18;
   if(S.scoop) box(.34,.12,.5,0,cabYs[2][1]+.12,0,blk);
-  if(S.wing){ const wg=S.wing; box(wg.w,wg.h,.42,0,wg.y,wg.z,ac); if(wg.pl) for(const s of [-1,1]){ box(.04,.26,.5,s*wg.w/2,wg.y+.03,wg.z,blk); if(wg.high) box(.06,wg.y-S.body[0][1]-.5,.1,s*.55,(wg.y+S.body[0][1]+.5)/2-.1,wg.z+.1,blk); } }
+  if(S.wing){ const wg=S.wing; box(wg.w,wg.h,.42,0,wg.y,wg.z,ac); if(wg.pl) for(const s of [-1,1]){ box(.04,.26,.5,s*wg.w/2,wg.y+.03,wg.z,blk); { const ty=BD.topY(wg.z+.1)-.05; box(.06,wg.y-ty,.1,s*.55,(wg.y+ty)/2,wg.z+.1,blk); } } }
   if(S.bullbar){ for(const s of [-1,1]){ cyl(.035,.55,s*.55,noseY-.12,front+.12,chr).rotation.z=0; cyl(.035,.5,s*.2,noseY-.14,front+.14,chr); } const top=cyl(.035,1.2,0,noseY+.12,front+.14,chr,'x'); const bot=cyl(.035,1.2,0,noseY-.36,front+.14,chr,'x'); }
   if(S.snorkel){ cyl(.05,1.2,W/2-.06,1.2,cabYs[3][0]-.15,blk).rotation.x=.0; box(.1,.1,.18,W/2-.06,1.82,cabYs[3][0]-.18,blk); }
   if(S.roofRack){ const ry=cabYs[2][1]+.12; for(const s of [-1,1]) box(.03,.07,1.0,s*.46,ry,(cabYs[1][0]+cabYs[2][0])/2,chr); box(cabW*.95,.03,.03,0,ry+.03,cabYs[1][0]+.3,chr); box(cabW*.95,.03,.03,0,ry+.03,cabYs[2][0]-.3,chr);
@@ -890,10 +988,11 @@ function carModel(spec, number){
     const dm=new THREE.Mesh(new THREE.CylinderGeometry(R*.5,R*.5,R*.06,18).rotateZ(Math.PI/2),new THREE.MeshPhongMaterial({color:'#8a8d92',shininess:60})); dm.position.x=sx*R*.3; spin.add(dm);
     const lip=new THREE.Mesh(new THREE.TorusGeometry(R*.64,R*.04,6,18).rotateY(Math.PI/2),chr); lip.position.x=sx*R*.43; spin.add(lip);
     const cal=box(R*.12,R*.3,R*.36,sx*R*.34,R*.3,R*.1,new THREE.MeshPhongMaterial({color:'#c4281c',shininess:60}),pivot);
-    const ar=new THREE.Mesh(new THREE.CircleGeometry(R*1.12,18),disc); ar.position.set(sx*(W/2+.012),R+(S.lift||0),z); ar.rotation.y=sx*Math.PI/2; body.add(ar); }
+    const ar=new THREE.Mesh(new THREE.CircleGeometry(R*1.12,18),disc); const hx=BD.hw(z,R*1.5)+.012; ar.position.set(sx*hx,R+(S.lift||0),z); ar.rotation.y=sx*Math.PI/2; body.add(ar);
+    const lp=new THREE.Mesh(new THREE.TorusGeometry(R*1.13,.04,6,22,Math.PI).rotateY(Math.PI/2),paint); lp.position.set(sx*(hx-.004),R+(S.lift||0),z); body.add(lp); }
   const sh=new THREE.Mesh(new THREE.PlaneGeometry(W*1.5,(front-rear)*1.25).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,map:canvasTex(64,128,(c)=>{
     c.filter='blur(7px)'; c.fillStyle='rgba(0,0,0,.55)'; c.fillRect(12,14,40,100); })}));
-  sh.position.z=(front+rear)/2; g.add(sh);
+  sh.position.z=(front+rear)/2; sh.name='blob'; g.add(sh);
   g.rotation.order='YXZ'; const baseC=new THREE.Color(main), mudC=new THREE.Color('#6b5236');
   const vis={pitch:0,roll:0,bounce:0,bv:0,spin:0}, lift=S.lift||0;
   g.userData.update=function(c,groundY,slope,dt){
@@ -1026,7 +1125,7 @@ function createPeerRoom(code){
 // ---- Peli: valikko, kisa, kamera, ohjaus, kaksinpeli
 const $=(s)=>document.querySelector(s);
 const store={get(k,d){try{const v=localStorage.getItem('ksr_'+k);return v?JSON.parse(v):d;}catch(e){return d;}}, set(k,v){try{localStorage.setItem('ksr_'+k,JSON.stringify(v));}catch(e){}}};
-const opts=Object.assign({mode:'cpu',stage:0,rally:0,car:'revontuli',level:1,damage:true,autoGas:true,slide:false,sound:true,voice:true,cam:0}, store.get('opts',{}));
+const opts=Object.assign({mode:'cpu',stage:0,rally:0,car:'revontuli',level:1,damage:true,autoGas:true,slide:false,sound:true,voice:true,cam:0,gfx:1}, store.get('opts',{}));
 const FREE=['revontuli','naali','haukka'];
 let unlocked=store.get('unlocked',[]).filter(id=>CARS.some(c=>c.id===id)); FREE.forEach(id=>{ if(!unlocked.includes(id)) unlocked.push(id); });
 const isOpen=(id)=>unlocked.includes(id);
@@ -1034,11 +1133,19 @@ if(!isOpen(opts.car)) opts.car='revontuli';
 const save=()=>store.set('opts',opts);
 if(!window.THREE){ $('#duoBox').hidden=false; $('#duoBox').textContent='3D-kirjaston lataus epäonnistui. Tarkista verkkoyhteys ja avaa sivu uudelleen.'; }
 const DPR=window.devicePixelRatio||1, renderer=new THREE.WebGLRenderer({canvas:$('#gl'),antialias:DPR<1.5,powerPreference:'high-performance'});
-let qRatio=Math.min(DPR,1.35), curRatio=qRatio, qMax=qRatio, qEma=1/60, qT=0, qGood=0; renderer.setPixelRatio(qRatio);
+let gfxN=0, qBad=0, qRatio=Math.min(DPR,1.35), curRatio=qRatio, qMax=qRatio, qEma=1/60, qT=0, qGood=0; renderer.setPixelRatio(qRatio);
 const scene=new THREE.Scene(); scene.fog=new THREE.Fog('#c3d6dc',130,430);
 const camera=new THREE.PerspectiveCamera(62,1,.3,1500);
 const hemi=new THREE.HemisphereLight('#dbeaff','#5a5a34',.78); scene.add(hemi);
-const sun=new THREE.DirectionalLight('#ffe6b8',.85); sun.position.set(.5,.6,.75); scene.add(sun);
+const sun=new THREE.DirectionalLight('#ffe6b8',.85); sun.position.set(.5,.6,.75); scene.add(sun); scene.add(sun.target);
+const sunDir=sun.position.clone().normalize(); let shadowsOn=false, shadowDead=false, shadowSnap=.5;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap; { const sc=sun.shadow.camera; sc.left=-46; sc.right=46; sc.top=46; sc.bottom=-46; sc.near=1; sc.far=260; sc.updateProjectionMatrix(); sun.shadow.bias=-.0005; sun.shadow.normalBias=.3; }
+function applyGfx(){ const gx=opts.gfx, on=gx>0&&!shadowDead, ms=gx>1?2048:1024;
+  if(sun.shadow.mapSize.x!==ms){ sun.shadow.mapSize.set(ms,ms); if(sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map=null; } }
+  shadowSnap=92/ms*2;
+  if(on!==shadowsOn){ shadowsOn=on; renderer.shadowMap.enabled=on; sun.castShadow=on; scene.traverse(o=>{ if(o.material){ for(const m of [].concat(o.material)) m.needsUpdate=true; } }); }
+  qMax=Math.min(DPR,gx>1?2:gx?1.35:1); qRatio=Math.min(qRatio,qMax); }
+function gfxCars(){ scene.traverse(o=>{ if(o.userData&&o.userData.update&&o.isGroup){ o.traverse(m=>{ if(!m.isMesh) return; if(m.name==='blob') m.visible=!shadowsOn; else m.castShadow=shadowsOn&&!m.material.transparent; }); } }); }
 function resize(){ const w=window.innerWidth,h=window.innerHeight; renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix(); }
 window.addEventListener('resize',resize); resize();
 const fx=makeFX(scene);
@@ -1338,7 +1445,7 @@ function renderMenu(){
     else { const lk=document.createElement('small'); lk.className='desc'; lk.textContent='Lukittu. '+c.unlock; b.appendChild(lk); }
     cb.appendChild(b); }
   $('#oGas').textContent='Kaasu: '+(opts.autoGas?'automaattinen':'nappi'); $('#oSteer').textContent='Ohjaus: '+(opts.slide?'liuku':'napit');
-  $('#oDmg').textContent='Vauriot: '+(opts.damage?'päällä':'pois'); $('#oSound').textContent='Äänet: '+(opts.sound?'päällä':'pois'); $('#oVoice').textContent='Kartanlukija: '+(opts.voice?'puhuu':'vain kuva');
+  $('#oDmg').textContent='Vauriot: '+(opts.damage?'päällä':'pois'); $('#oSound').textContent='Äänet: '+(opts.sound?'päällä':'pois'); $('#oVoice').textContent='Kartanlukija: '+(opts.voice?'puhuu':'vain kuva'); $('#oGfx').textContent='Grafiikka: '+['matala','normaali','korkea'][opts.gfx||0];
   $('#bG').hidden=opts.autoGas; $('#slide').hidden=!opts.slide; $('#bL').hidden=$('#bR').hidden=opts.slide;
   $('#bB').style.right=opts.autoGas?'0':''; $('#bH').style.bottom=opts.autoGas?'calc(min(17vw,80px) + 18px)':'';
   renderDuo();
@@ -1351,6 +1458,7 @@ $('#cars').onclick=(e)=>{ const b=e.target.closest('button'); if(!b)return; cons
 $('#levels').onclick=(e)=>{ const b=e.target.closest('button'); if(!b)return; opts.level=+b.dataset.v; save(); renderMenu(); };
 $('#oGas').onclick=()=>{opts.autoGas=!opts.autoGas;save();renderMenu();}; $('#oSteer').onclick=()=>{opts.slide=!opts.slide;save();renderMenu();};
 $('#oDmg').onclick=()=>{opts.damage=!opts.damage;save();renderMenu();};
+$('#oGfx').onclick=()=>{ opts.gfx=((opts.gfx||0)+1)%3; shadowDead=false; save(); applyGfx(); gfxCars(); renderMenu(); };
 $('#oSound').onclick=()=>{opts.sound=!opts.sound;save();Sound.init();Sound.setOn(opts.sound);renderMenu();}; $('#oVoice').onclick=()=>{opts.voice=!opts.voice;save();Sound.init();Sound.setOn(opts.sound); renderMenu(); if(opts.voice) setTimeout(()=>Sound.sayKeys(['o3','sitten','v5'],'oikea kolme, sitten vasen viisi'),150); };
 $('#go').onclick=()=>{ Sound.setOn(opts.sound); Sound.init();
   try{ const r=document.documentElement.requestFullscreen; if(r&&matchMedia('(pointer:coarse)').matches) r.call(document.documentElement).catch(()=>{}); }catch(e){}
@@ -1446,10 +1554,16 @@ function chaseCam(g,dt){
     const y=c.y+hh; g.camY=g.camY===undefined?y:g.camY+(y-g.camY)*Math.min(1,dt*(c.air?3:9));
     const px=c.x-fxh*d, pz=c.z-fzh*d, gy=track.project(px,pz,c.idx).y;
     camera.position.set(px+jx, Math.max(g.camY,gy+1.3)+jy, pz); camera.lookAt(c.x+fxh*5, c.y+1.15, c.z+fzh*5); }
+  { const yr=(c.h-(g.pH===undefined?c.h:g.pH))/Math.max(dt,.001), ax=(sp-(g.pSp===undefined?sp:g.pSp))/Math.max(dt,.001); g.pH=c.h; g.pSp=sp;
+    const k=opts.cam===2?1.7:1, rT=Math.max(-.07,Math.min(.07,-yr*sp*.0013))*k, pT=Math.max(-.035,Math.min(.035,ax*.0006))*k;
+    g.camRoll=(g.camRoll||0)+(rT-(g.camRoll||0))*Math.min(1,dt*4); g.camPitch=(g.camPitch||0)+(pT-(g.camPitch||0))*Math.min(1,dt*3);
+    camera.rotateZ(g.camRoll); camera.rotateX(g.camPitch);
+    const vg=$('#vig'); if(vg) vg.style.opacity=(.55+Math.min(.45,sp/70)).toFixed(2); }
   const portrait=camera.aspect<1;
   const fov=(portrait?76:58)+Math.min(18,sp*.38);
   camera.fov+=(fov-camera.fov)*Math.min(1,dt*3); camera.updateProjectionMatrix();
 }
+applyGfx();
 function frame(now){
   requestAnimationFrame(frame);
   const raw=(now-lastT)/1000; 
@@ -1461,7 +1575,8 @@ function frame(now){
   { const want=G_?qRatio:Math.min(qRatio,1); if(Math.abs(want-curRatio)>.01){ curRatio=want; renderer.setPixelRatio(want); resize(); } }
   qEma+=(Math.min(raw,.2)-qEma)*.08; qT+=dt;
   if(qT>1){ qT=0; const budget=G_?1/42:1/27;
-    if(qEma>budget&&qRatio>.6){ qRatio=Math.max(.6,qRatio*.84); qGood=0; }
+    if(qEma>budget&&qRatio>.6){ qRatio=Math.max(.6,qRatio*.84); qGood=0; qBad=0; }
+    else if(qEma>budget*1.15&&qRatio<=.61&&shadowsOn&&G_&&++qBad>150){ shadowDead=true; applyGfx(); gfxCars(); }
     else if(qEma<budget*.62){ if(++qGood>=4&&qRatio<qMax){ qRatio=Math.min(qMax,qRatio*1.12); qGood=0; } } else qGood=0; }
   const g=G_;
   if(!g){ // valikon taustalla lennetään reittiä pitkin, valittu auto pyörii oikealla
@@ -1505,6 +1620,9 @@ function frame(now){
     }
   }
   snowUpdate(dt,0);
+  if(shadowsOn){ const f=G_?G_.me:null, tx=Math.round((f?f.x:camera.position.x)/shadowSnap)*shadowSnap, tz=Math.round((f?f.z:camera.position.z)/shadowSnap)*shadowSnap, ty=f?f.y:camera.position.y-2;
+    sun.target.position.set(tx,ty,tz); sun.position.set(tx+sunDir.x*120,ty+sunDir.y*120,tz+sunDir.z*120); sun.target.updateMatrixWorld(); }
+  if((gfxN=(gfxN+1)%45)===0) gfxCars();
   world.sky.position.set(camera.position.x,camera.position.y*.6,camera.position.z);
   fx.mat.uniforms.scale.value=renderer.domElement.height/(2*Math.tan(camera.fov*Math.PI/360));
   renderer.render(scene,camera);
@@ -1514,7 +1632,7 @@ if(!STAGES[opts.stage]) opts.stage=0;
 setModel('me',carById(opts.car),'7');
 opts.rally=Math.max(0,RALLIES.findIndex(r=>r.id===STAGES[opts.stage].rally));
 renderMenu(); loadStage(opts.stage); requestAnimationFrame(frame); initRoom();
-window.__ralli={scene, get camera(){return camera;}, get game(){return G_;}, get track(){return track;}, get rally(){return rally;}, unlocked:()=>unlocked, Sound, net, renderer, get ratio(){return qRatio;}};
+window.__ralli={scene, CARS, carModel, renderer, get camera(){return camera;}, get game(){return G_;}, get track(){return track;}, get rally(){return rally;}, unlocked:()=>unlocked, Sound, net, renderer, get ratio(){return qRatio;}};
 })();
 </script>
 <script>if("serviceWorker" in navigator&&location.protocol.startsWith("http")) addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
