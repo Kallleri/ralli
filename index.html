@@ -1173,7 +1173,7 @@ function createPeerRoom(code){
 const $=(s)=>document.querySelector(s);
 const store={get(k,d){try{const v=localStorage.getItem('ksr_'+k);return v?JSON.parse(v):d;}catch(e){return d;}}, set(k,v){try{localStorage.setItem('ksr_'+k,JSON.stringify(v));}catch(e){}}};
 const opts=Object.assign({mode:'cpu',stage:0,rally:0,car:'revontuli',level:1,damage:true,autoGas:true,slide:false,sound:true,voice:true,cam:0,gfx:1}, store.get('opts',{}));
-const FREE=['revontuli','naali','haukka'];
+const FREE=['revontuli','naali','haukka','rx7'];
 let unlocked=store.get('unlocked',[]).filter(id=>CARS.some(c=>c.id===id)); FREE.forEach(id=>{ if(!unlocked.includes(id)) unlocked.push(id); });
 const isOpen=(id)=>unlocked.includes(id);
 if(!isOpen(opts.car)) opts.car='revontuli';
@@ -1344,7 +1344,17 @@ function showResults(){
     if(g.foeT===undefined){ g.foeT=foeT; g.won=won; }
     panel(g.won?'Voitit':'Hävisit', [['Sinä',fmt(g.t)],['Tietokone',(g.foe.done?'':'n. ')+fmt(g.foeT)],['Keskinopeus',avg]], [['Uudestaan',()=>newRace('cpu')],['Valikkoon',toMenu]]);
   } else {
-    const o=net.opp&&net.opp.presence.fin, ot=o&&o.n===net.raceN&&Number.isFinite(o.t)?o.t:null, host=net.isHost();
+    const o=net.opp&&net.opp.presence.fin, ot=o&&o.n===net.raceN&&Number.isFinite(o.t)?o.t:null, host=net.isHost(), rc=net.rc;
+    if(rc){ const k=rc.k, N=rc.list.length, last=k===N-1;
+      if(!g.rcSaved){ g.rcSaved=true; rc.mine[k]=g.t; } if(ot!==null) rc.opp[k]=ot;
+      const sum=(a)=>{ let t=0; for(let i=0;i<=k;i++){ if(!Number.isFinite(a[i])) return null; t+=a[i]; } return t; }, mt=sum(rc.mine), opT=sum(rc.opp);
+      const gone=!net.opp&&ot===null, rows=[['Sinä',fmt(g.t)],['Vastustaja',ot===null?(gone?'poistui':'ajaa vielä'):fmt(ot)]];
+      if(opT!==null){ rows.push(['Kokonaisaika · sinä',fmt(mt)],['Kokonaisaika · vastustaja',fmt(opT)],[Math.abs(mt-opT)<.2?'Tilanne':(mt<opT?'Johdat':'Jäät jälkeen'),Math.abs(mt-opT)<.2?'tasan':fmtGap(Math.abs(mt-opT))]); }
+      const title=gone?'Vastustaja poistui':last?(opT===null?'Maalissa':Math.abs(mt-opT)<.2?'Ralli päättyi tasan':mt<opT?'Voitit rallin':'Hävisit rallin'):'Erikoiskoe '+(k+1)+'/'+N+' · '+STAGES[rc.list[k]].name;
+      const key='rc'+title+ot+host+!!net.opp+k; if(g.shownKey===key&&!$('#panel').hidden) return; g.shownKey=key;
+      const btns=gone?[['Valikkoon',toMenu]]:last?[[host?'Uusi ralli':'Isäntä aloittaa uuden rallin',()=>duoStart(),!host||!net.opp],['Valikkoon',toMenu]]
+        :[[host?'Seuraava: '+STAGES[rc.list[k+1]].name+' · auto korjataan':'Isäntä aloittaa seuraavan',()=>duoStart(true),!host||!net.opp||ot===null],['Lopeta ralli',toMenu]];
+      panel(title,rows,btns); return; }
     const title=ot===null?(net.opp?'Maalissa':'Vastustaja poistui'):Math.abs(ot-g.t)<.2?'Tasapeli viiveen rajoissa':g.t<ot?'Voitit':'Hävisit';
     const key=title+ot+host+!!net.opp; if(g.shownKey===key&&!$('#panel').hidden) return; g.shownKey=key;
     panel(title, [['Sinä',fmt(g.t)],['Vastustaja',ot===null?'ajaa vielä':fmt(ot)]],
@@ -1353,7 +1363,7 @@ function showResults(){
 }
 
 // ---------- kaksinpeli (room-ominaisuuden presence) ----------
-const net={room:undefined, me:null, opp:null, full:false, raceN:0, seenStart:0, waitingGo:false, hitSeen:0, lastSeq:-1,
+const net={custom:!!store.get('duocustom',false), list:(store.get('duolist',[])||[]).filter(i=>Number.isInteger(i)&&STAGES[i]).slice(0,8), rc:null, room:undefined, me:null, opp:null, full:false, raceN:0, seenStart:0, waitingGo:false, hitSeen:0, lastSeq:-1,
   send(p){ if(this.room) this.room.presence(p).catch(()=>{}); },
   isHost(){ return !!(this.me&&this.opp&&this.me<this.opp.peer); } };
 function netRefresh(){
@@ -1374,12 +1384,18 @@ function duoLobby(){ // vieras seuraa isännän aloitusta
   const s=net.opp&&net.opp.presence.start;
   if(opts.mode!=='duo'||!s||net.isHost()||s.vs!==net.me||!Number.isFinite(s.n)||s.n===net.seenStart||!STAGES[s.track]) return;
   net.seenStart=s.n; net.raceN=s.n; net.waitingGo=true;
-  prepare(s.track,()=>{ newRace('duo'); G_.state='wait'; net.lastSeq=-1; net.hitSeen=0; net.send({rn:s.n,ack:s.n,fin:null,c:null,hit:null,gack:null}); duoMessages(); });
+  const L=Array.isArray(s.list)&&s.list.length>=2&&s.list.length<=8&&s.list.every(i=>Number.isInteger(i)&&STAGES[i])?s.list:null;
+  if(L){ if(!net.rc||net.rc.list.join()!==L.join()||s.k===0) net.rc={list:L,k:0,mine:[],opp:[]}; net.rc.k=clamp(s.k|0,0,L.length-1); } else net.rc=null;
+  prepare(s.track,()=>{ newRace('duo'); duoToast(); G_.state='wait'; net.lastSeq=-1; net.hitSeen=0; net.send({rn:s.n,ack:s.n,fin:null,c:null,hit:null,gack:null}); duoMessages(); });
 }
-function duoStart(){
+function duoToast(){ if(net.rc) toast('Erikoiskoe '+(net.rc.k+1)+'/'+net.rc.list.length+' · '+STAGES[net.rc.list[net.rc.k]].name+' · auto korjattu',4); }
+function duoStart(next){
   if(!net.isHost()) return;
-  const n=1+Math.floor(Math.random()*1e9), vs=net.opp.peer; net.raceN=n;
-  prepare(opts.stage,()=>{ if(!net.opp){toMenu();return;} newRace('duo'); G_.state='wait'; net.lastSeq=-1; net.hitSeen=0; net.send({start:{n,track:stageIdx,vs},rn:n,fin:null,c:null,hit:null,go:null,gack:null}); duoMessages(); });
+  if(next&&net.rc&&net.rc.k<net.rc.list.length-1) net.rc.k++;
+  else if(net.custom&&net.list.length>=2) net.rc={list:net.list.slice(),k:0,mine:[],opp:[]};
+  else net.rc=null;
+  const n=1+Math.floor(Math.random()*1e9), vs=net.opp.peer; net.raceN=n; const st=net.rc?net.rc.list[net.rc.k]:opts.stage;
+  prepare(st,()=>{ if(!net.opp){toMenu();return;} newRace('duo'); duoToast(); G_.state='wait'; net.lastSeq=-1; net.hitSeen=0; net.send({start:{n,track:stageIdx,vs,list:net.rc?net.rc.list:null,k:net.rc?net.rc.k:0},rn:n,fin:null,c:null,hit:null,go:null,gack:null}); duoMessages(); });
 }
 function duoMessages(){
   const g=G_; if(!g||g.mode!=='duo'||!net.opp) return; const p=net.opp.presence;
@@ -1451,7 +1467,11 @@ function renderDuo(){
   if(net.room===null){ box.textContent='Kaksinpeli ei ole käytettävissä tässä näkymässä. Avaa peli claude.ai:ssa kirjautuneena (ei julkisen linkin kautta).'; return; }
   if(net.full){ box.textContent='Kaksi pelaajaa on jo mukana. Odota vuoroasi.'; return; }
   if(!net.opp){ box.textContent=net.standalone?('Huonekoodi: '+net.code+'. Odotetaan toista pelaajaa. Kaverin pitää avata sama peli, valita Kaksinpeli ja kirjoittaa sama koodi.'):'Odotetaan toista pelaajaa. Avaa tämä sama peli toisella puhelimella ja valitse Kaksinpeli. Toisen puhelimen pitää olla kirjautunut samalle tilille tai tilille, jolle olet jakanut pelin.'; return; }
-  if(net.isHost()){ box.textContent='Toinen pelaaja on valmiina. Sinä valitset erikoiskokeen ja lähetät molemmat matkaan.'; btn.disabled=false; btn.textContent='Aloita kaksinpeli'; }
+  if(net.isHost()){ const ok=!net.custom||net.list.length>=2; btn.disabled=!ok; btn.textContent=net.custom?'Aloita ralli ('+net.list.length+')':'Aloita kaksinpeli'; box.textContent='';
+    const t=document.createElement('div'); t.textContent='Toinen pelaaja on valmiina. Sinä valitset ja lähetät molemmat matkaan.'; box.appendChild(t);
+    const row=document.createElement('div'); row.className='row'; for(const [lab,v] of [['Yksi erikoiskoe',false],['Oma ralli',true]]){ const b=document.createElement('button'); b.className='opt'; b.textContent=lab; b.setAttribute('aria-pressed',String(net.custom===v)); b.onclick=()=>{ net.custom=v; store.set('duocustom',v); renderMenu(); }; row.appendChild(b); } box.appendChild(row);
+    if(net.custom){ const l=document.createElement('div'); l.textContent=net.list.length?('Rallin erikoiskokeet ('+net.list.length+'/8): '+net.list.map((i,n)=>(n+1)+'. '+STAGES[i].name).join(' → ')+'. Auto korjataan täysin jokaisen erikoiskokeen jälkeen. Pienempi kokonaisaika voittaa.'):'Valitse alta vähintään 2 erikoiskoetta napauttamalla (myös eri ralleista, vaihda rallia ylhäältä). Napauta uudelleen poistaaksesi.'; box.appendChild(l);
+      if(net.list.length){ const c=document.createElement('button'); c.className='opt'; c.textContent='Tyhjennä lista'; c.onclick=()=>{ net.list=[]; store.set('duolist',[]); renderMenu(); }; box.appendChild(c); } } }
   else { box.textContent='Yhteys kunnossa. Toinen puhelin valitsee erikoiskokeen ja aloittaa.'; btn.textContent='Odotetaan aloitusta'; }
 }
 
@@ -1479,11 +1499,11 @@ function renderMenu(){
     const best=store.get('rally_'+r.id,null), got=!!r.prize&&isOpen(r.prize), tag=document.createElement('small'); tag.textContent=best?('Paras sija '+best.pos+'.'+(got?' · auto avattu':'')):(got?'Auto avattu':''); b.append(n,sm,tag); rb.appendChild(b); });
   // erikoiskokeet
   const sb=$('#stages'); sb.innerHTML=''; sb.classList.toggle('static',rallyMode);
-  rallyStages(opts.rally).forEach((i,n)=>{ const s=STAGES[i], th=stageThumb(i), b=document.createElement('button'); b.className='opt stage'; b.dataset.v=i; b.setAttribute('aria-pressed',String(!rallyMode&&i===opts.stage));
-    const name=document.createElement('span'); name.textContent=(rallyMode?(n+1)+'. ':'')+s.name+' · '+(th.len/1000).toFixed(1).replace('.',',')+' km';
+  rallyStages(opts.rally).forEach((i,n)=>{ const s=STAGES[i], th=stageThumb(i), b=document.createElement('button'); b.className='opt stage'; b.dataset.v=i; const dc=opts.mode==='duo'&&net.custom, di=net.list.indexOf(i); b.setAttribute('aria-pressed',String(dc?di>=0:(!rallyMode&&i===opts.stage)));
+    const name=document.createElement('span'); name.textContent=(rallyMode?(n+1)+'. ':dc&&di>=0?(di+1)+'. ':'')+s.name+' · '+(th.len/1000).toFixed(1).replace('.',',')+' km';
     const sub=document.createElement('small'); sub.textContent=s.sub; const best=store.get('best_'+s.id,null), jb=store.get('jump_'+s.id,0), em=document.createElement('small'); const jc=store.get('jumpcar_'+s.id,''); em.textContent=(best?'Paras '+fmt(best.t)+(best.car?' · '+best.car:''):'')+(jb?(best?'\n':'')+'Hyppy '+Math.round(jb)+' m'+(jc?' · '+jc:''):'');
     b.append(th.cv.cloneNode(true),name,sub,em); b.firstChild.getContext('2d').drawImage(th.cv,0,0); sb.appendChild(b); });
-  $('#stageLbl').textContent=rallyMode?'Rallin erikoiskokeet':'Erikoiskoe · '+RALLIES[opts.rally].name;
+  $('#stageLbl').textContent=rallyMode?'Rallin erikoiskokeet':(opts.mode==='duo'&&net.custom)?'Oma ralli · napauta erikoiskokeet · '+RALLIES[opts.rally].name:'Erikoiskoe · '+RALLIES[opts.rally].name;
   // autot
   const cb=$('#cars'); cb.innerHTML='';
   for(const c of CARS){ const open=isOpen(c.id), b=document.createElement('button'); b.className='opt car'; b.dataset.v=c.id; b.setAttribute('aria-pressed',String(c.id===opts.car)); b.disabled=false; b.classList.toggle('locked',!open);
@@ -1499,7 +1519,9 @@ function renderMenu(){
 }
 function prepare(i,then){ $('#panel').hidden=false; $('#panel>div').innerHTML='<h2>Ladataan erikoiskoetta</h2>'; setTimeout(()=>{ loadStage(i); $('#panel').hidden=true; then(); },30); }
 $('#modes').onclick=(e)=>{ const b=e.target.closest('button'); if(!b)return; opts.mode=b.dataset.v; save(); net.send({duo:opts.mode==='duo'?1:null}); netRefresh(); renderMenu(); };
-$('#stages').onclick=(e)=>{ const b=e.target.closest('button'); if(!b||opts.mode==='rally')return; opts.stage=+b.dataset.v; save(); renderMenu(); prepare(opts.stage,()=>{}); };
+$('#stages').onclick=(e)=>{ const b=e.target.closest('button'); if(!b||opts.mode==='rally')return;
+  if(opts.mode==='duo'&&net.custom){ const i=+b.dataset.v, at=net.list.indexOf(i); if(at>=0) net.list.splice(at,1); else if(net.list.length<8) net.list.push(i); else toast('Rallissa on enintään 8 erikoiskoetta',2); store.set('duolist',net.list); renderMenu(); return; }
+  opts.stage=+b.dataset.v; save(); renderMenu(); prepare(opts.stage,()=>{}); };
 $('#rallies').onclick=(e)=>{ const b=e.target.closest('button'); if(!b)return; opts.rally=+b.dataset.v; opts.stage=rallyStages(opts.rally)[0]; save(); renderMenu(); prepare(opts.stage,()=>{}); };
 $('#cars').onclick=(e)=>{ const b=e.target.closest('button'); if(!b)return; const id=b.dataset.v; if(!isOpen(id)){ return; } opts.car=id; save(); net.send({car:id}); setModel('me',carById(id),'7'); myCar.visible=true; renderMenu(); };
 $('#levels').onclick=(e)=>{ const b=e.target.closest('button'); if(!b)return; opts.level=+b.dataset.v; save(); renderMenu(); };
