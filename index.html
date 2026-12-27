@@ -88,6 +88,7 @@ table{border-collapse:collapse;font:700 22px var(--disp);font-variant-numeric:ta
 td{padding:2px 10px 2px 0;} td:last-child{text-align:right;padding-right:0;}
 #flash{position:fixed;inset:0;pointer-events:none;z-index:9;opacity:0;background:radial-gradient(circle at 50% 55%,#fff 0,#dff2ff 45%,#7fc4ff 100%)}
 #vig{position:fixed;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse at 50% 56%,rgba(0,0,0,0) 52%,rgba(8,10,14,.34) 100%);opacity:.6}
+#abil{position:absolute;left:170px;top:calc(env(safe-area-inset-top,0px) + 14px);display:flex;align-items:center;gap:6px;font:700 11px var(--disp);letter-spacing:.08em;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none}#abil i{width:12px;height:12px;border-radius:50%;background:#444;border:1px solid #fff8;box-shadow:inset 0 0 3px #000}#abil.on i{background:#3dff6a;box-shadow:0 0 10px 3px #3dff6a99}#abil span{min-width:2.2em}
 </style>
 <canvas id="gl"></canvas>
 <div id="vig"></div>
@@ -98,7 +99,7 @@ td{padding:2px 10px 2px 0;} td:last-child{text-align:right;padding-right:0;}
   <div id="pace" hidden><canvas width="96" height="96"></canvas><div><b></b><span></span></div></div>
   <div id="tools"><button id="tCam" aria-label="Vaihda kamera">CAM</button><button id="tReset" aria-label="Palaa tielle">↺</button><button id="tMenu" aria-label="Tauko">II</button><button id="tAbort" aria-label="Keskeytä">Keskeytä</button></div>
   <div id="bar"></div>
-  <div id="speed"><b>0</b><span>km/h · vaihde 1</span></div>
+  <div id="abil" hidden title="Erikoiskyky"><i></i><span></span></div><div id="speed"><b>0</b><span>km/h · vaihde 1</span></div>
   <div id="jump" hidden><b>0 m</b><span>Hyppy</span></div><div id="msg"></div><div id="toast" hidden></div>
   <div id="bL" class="touch" data-k="left" aria-label="Vasen">◀</div><div id="bR" class="touch" data-k="right" aria-label="Oikea">▶</div>
   <div id="slide" class="touch" hidden><div id="knob"></div></div>
@@ -110,7 +111,8 @@ td{padding:2px 10px 2px 0;} td:last-child{text-align:right;padding-right:0;}
     <button class="opt" data-v="time">Aika-ajo</button><button class="opt" data-v="rally">Ralli</button><button class="opt" data-v="cpu">Tietokonetta vastaan</button><button class="opt" data-v="duo">Kaksinpeli</button></div></div>
   <div><div class="lbl">Ralli</div><div class="row" id="rallies"></div></div>
   <div><div class="lbl" id="stageLbl">Erikoiskoe</div><div class="row" id="stages"></div></div>
-  <div><div class="lbl">Auto</div><div class="row" id="cars"></div></div>
+  <div><div class="lbl">Auto</div><div class="row" id="cars"></div>
+   <details id="xcars" style="margin-top:8px"><summary class="lbl" style="cursor:pointer">Erikoisautot (KITT, DeLorean, Batmobile)</summary><div class="row" id="carsX" style="margin-top:6px"></div></details></div>
   <div id="levelBox"><div class="lbl">Vastustajan taso</div><div class="row" id="levels"><button class="opt" data-v="0">Helppo</button><button class="opt" data-v="1">Keskitaso</button><button class="opt" data-v="2">Kova</button><button class="opt" data-v="3">Mestari</button></div></div>
   <div id="duoBox" class="note" hidden></div>
   <div id="duoDiag" class="note" hidden style="font-size:11px;opacity:.65;margin-top:-4px;white-space:pre-wrap;word-break:break-word"></div>
@@ -1316,17 +1318,19 @@ function timeWarp(g,me){ const P=track.pts, i0=me.idx, di=Math.min(70,track.fini
   me.x=b.x-Math.cos(b.h)*lat; me.z=b.z+Math.sin(b.h)*lat; me.y=b.y; me.vy=0; me.idx=i0+di; me.h+=d; me.vx=vx*cs+vz*sn; me.vz=vz*cs-vx*sn; me.air=false; me.airT=0; me.noJump=true;
   g.camPos=null; g.shake=Math.max(g.shake,1); return di*2; }
 function flash(){ const f=$('#flash'); if(!f) return; f.style.transition='none'; f.style.opacity='1'; void f.offsetWidth; f.style.transition='opacity 1.1s ease-out'; f.style.opacity='0'; }
+const ABIL_CD=30, SPECIAL=['kitt','delorean','batmobile','herbie'];
+function updAbil(g,me){ const el=$('#abil'); if(!el) return; const has=SPECIAL.includes(me.spec.id); el.hidden=!has; if(!has) return; const left=ABIL_CD-(g.t-(me.boostT===undefined?-99:me.boostT)); const on=left<=0; el.classList.toggle('on',on); el.lastChild.textContent=on?'VALMIS':Math.ceil(left)+' s'; }
 function carPowers(g,me,mi,pre){ const id=me.spec.id;
   if(g.state!=='race'||g.paused){ me.wheelie=0; return; }
   if(pre){ let dbl=false; const h=!!mi.hand; if(h&&!me.hPrev){ if(g.t-(me.hTap===undefined?-9:me.hTap)<.4){ dbl=true; me.hTap=-9; } else me.hTap=g.t; } me.hPrev=h;
-    const ready=(gap)=>g.t-(me.boostT===undefined?-9:me.boostT)>gap, sx=Math.sin(me.h), sz=Math.cos(me.h);
-    if(dbl&&id==='kitt'&&!me.air&&ready(1.4)){ me.vy=8.6; me.noJump=true; me.boostT=g.t; toast('Turbo Boost!',1.4); Sound.thump(1); fx.burst(me.x,me.y,me.z); g.shake=Math.max(g.shake,.6); }
-    if(dbl&&id==='herbie'&&!me.air&&ready(3)){ me.boostT=g.t; me.wheelT=1.4; me.vx+=sx*5; me.vz+=sz*5; toast('Herbie nousee takarenkaille!',1.8); Sound.thump(.6); }
-    if(dbl&&id==='batmobile'&&ready(6)){ me.boostT=g.t; me.rocketT=1.5; me.fluxT=1.5; toast('Takaraketti!',1.6); Sound.thump(1); g.shake=Math.max(g.shake,.5); }
+    const ready=()=>g.t-(me.boostT===undefined?-99:me.boostT)>ABIL_CD, sx=Math.sin(me.h), sz=Math.cos(me.h);
+    if(dbl&&id==='kitt'&&!me.air&&ready()){ me.vy=8.6; me.noJump=true; me.boostT=g.t; toast('Turbo Boost!',1.4); Sound.thump(1); fx.burst(me.x,me.y,me.z); g.shake=Math.max(g.shake,.6); }
+    if(dbl&&id==='herbie'&&!me.air&&ready()){ me.boostT=g.t; me.wheelT=1.4; me.vx+=sx*5; me.vz+=sz*5; toast('Herbie nousee takarenkaille!',1.8); Sound.thump(.6); }
+    if(dbl&&id==='batmobile'&&ready()){ me.boostT=g.t; me.rocketT=1.5; me.fluxT=1.5; toast('Takaraketti!',1.6); Sound.thump(1); g.shake=Math.max(g.shake,.5); }
     if(me.rocketT>0){ me.rocketT-=DT; me.vx+=sx*13*DT; me.vz+=sz*13*DT; }
     if(me.wheelT>0){ me.wheelT-=DT; me.wheelie=Math.max(0,Math.min(1,(1.4-me.wheelT)*7,me.wheelT*3)); } else me.wheelie=0; }
   if(id==='delorean'&&!pre){ const v=Math.hypot(me.vx,me.vz); if(v<33) me.warpArm=true;
-    if(me.warpArm&&v>=39.4&&!me.air){ me.warpArm=false; const m=timeWarp(g,me); if(m){ me.fluxT=2.4; flash(); Sound.thump(1); toast('88 mph! Aikahyppy +'+m+' m',2.6); } } } }
+    if(me.warpArm&&v>=39.4&&!me.air&&g.t-(me.boostT===undefined?-99:me.boostT)>ABIL_CD){ me.warpArm=false; const m=timeWarp(g,me); if(m){ me.boostT=g.t; me.fluxT=2.4; flash(); Sound.thump(1); toast('88 mph! Aikahyppy +'+m+' m',2.6); } } } }
 function doReset(){ if(G_&&G_.state==='race'&&!G_.paused) resetCar(G_.me,track); }
 function cycleCam(){ opts.cam=(opts.cam+1)%3; save(); }
 $('#tReset').onclick=doReset; $('#tCam').onclick=cycleCam; $('#tMenu').onclick=pauseMenu; $('#tAbort').onclick=abortMenu;
@@ -1568,12 +1572,13 @@ function renderMenu(){
     b.append(th.cv.cloneNode(true),name,sub,em); b.firstChild.getContext('2d').drawImage(th.cv,0,0); sb.appendChild(b); });
   $('#stageLbl').textContent=rallyMode?'Rallin erikoiskokeet':(opts.mode==='duo'&&net.custom)?'Oma ralli · napauta erikoiskokeet · '+RALLIES[opts.rally].name:'Erikoiskoe · '+RALLIES[opts.rally].name;
   // autot
-  const cb=$('#cars'); cb.innerHTML='';
+  if(SPECIAL.includes(opts.car)) $('#xcars').open=true;
+  const cb=$('#cars'), cx=$('#carsX'); cb.innerHTML=''; cx.innerHTML='';
   for(const c of CARS){ const open=isOpen(c.id), b=document.createElement('button'); b.className='opt car'; b.dataset.v=c.id; b.setAttribute('aria-pressed',String(c.id===opts.car)); b.disabled=false; b.classList.toggle('locked',!open);
     const n=document.createElement('span'); n.textContent=c.name; const sm=document.createElement('small'); sm.textContent=c.era+' · '+DRIVE[c.drive];
     b.append(n,sm); if(open){ const st=document.createElement('div'); st.className='stats'; st.append(bar('Teho',c.power/360),bar('Pito',(c.grip-.9)/.28),bar('Ketteryys',(c.turn-.9)/.3),bar('Paino',c.mass/1.4)); b.appendChild(st); const ds=document.createElement('small'); ds.className='desc'; ds.textContent=c.desc; b.appendChild(ds); }
     else { const lk=document.createElement('small'); lk.className='desc'; lk.textContent='Lukittu. '+c.unlock; b.appendChild(lk); }
-    cb.appendChild(b); }
+    (SPECIAL.includes(c.id)?cx:cb).appendChild(b); }
   $('#oGas').textContent='Kaasu: '+(opts.autoGas?'automaattinen':'nappi'); $('#oSteer').textContent='Ohjaus: '+(opts.slide?'liuku':'napit');
   $('#oDmg').textContent='Vauriot: '+(opts.damage?'päällä':'pois'); $('#oSound').textContent='Äänet: '+(opts.sound?'päällä':'pois'); $('#oVoice').textContent='Kartanlukija: '+(opts.voice?'puhuu':'vain kuva'); $('#oGfx').textContent='Grafiikka: '+['matala','normaali','korkea'][opts.gfx||0];
   $('#bG').hidden=opts.autoGas; $('#slide').hidden=!opts.slide; $('#bL').hidden=$('#bR').hidden=opts.slide;
@@ -1586,7 +1591,7 @@ $('#stages').onclick=(e)=>{ const b=e.target.closest('button'); if(!b||opts.mode
   if(opts.mode==='duo'&&net.custom){ const i=+b.dataset.v, at=net.list.indexOf(i); if(at>=0) net.list.splice(at,1); else if(net.list.length<8) net.list.push(i); else toast('Rallissa on enintään 8 erikoiskoetta',2); store.set('duolist',net.list); renderMenu(); return; }
   opts.stage=+b.dataset.v; save(); renderMenu(); prepare(opts.stage,()=>{}); };
 $('#rallies').onclick=(e)=>{ const b=e.target.closest('button'); if(!b)return; opts.rally=+b.dataset.v; opts.stage=rallyStages(opts.rally)[0]; save(); renderMenu(); prepare(opts.stage,()=>{}); };
-$('#cars').onclick=(e)=>{ const b=e.target.closest('button'); if(!b)return; const id=b.dataset.v; if(!isOpen(id)){ return; } opts.car=id; save(); net.send({car:id}); setModel('me',carById(id),'7'); myCar.visible=true; renderMenu(); };
+$('#cars').onclick=$('#carsX').onclick=(e)=>{ const b=e.target.closest('button'); if(!b)return; const id=b.dataset.v; if(!isOpen(id)){ return; } opts.car=id; save(); net.send({car:id}); setModel('me',carById(id),'7'); myCar.visible=true; renderMenu(); };
 $('#levels').onclick=(e)=>{ const b=e.target.closest('button'); if(!b)return; opts.level=+b.dataset.v; save(); renderMenu(); };
 $('#oGas').onclick=()=>{opts.autoGas=!opts.autoGas;save();renderMenu();}; $('#oSteer').onclick=()=>{opts.slide=!opts.slide;save();renderMenu();};
 $('#oDmg').onclick=()=>{opts.damage=!opts.damage;save();renderMenu();};
@@ -1631,7 +1636,7 @@ function simulate(g,inp){
   }
   if(g.state==='wait') return;
   const racing=g.state==='race';
-  if(racing){ g.t+=DT; if(g.t>.8&&$('#msg').textContent==='AJA!') $('#msg').textContent=''; }
+  if(racing){ updAbil(g,g.me); g.t+=DT; if(g.t>.8&&$('#msg').textContent==='AJA!') $('#msg').textContent=''; }
   const mi=racing?inp:{steer:clamp(-me.lat*.08,-.4,.4),throttle:0,brake:Math.hypot(me.vx,me.vz)>1?.55:0,hand:false};
   carPowers(g,me,mi,true); stepCar(me,mi,track,DT); carPowers(g,me,mi,false); if(me.fluxT>0){ me.fluxT-=DT; fx.fire(me); } hitStatic(me,world.obstacles);
   if(me.jump>0){ showJump(me.jump,g); me.jump=0; }
